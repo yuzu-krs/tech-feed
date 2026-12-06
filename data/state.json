@@ -980,7 +980,7 @@
           "url": "https://www.cve.org/CVERecord?id=CVE-2026-116527"
         }
       ],
-      "published_at": "2026-12-06T22:02:14+00:00",
+      "published_at": "2026-12-06T23:15:54+00:00",
       "source_names": {
         "anthropic_models": "Anthropic",
         "arena_webdev": "LM Arena",
@@ -1156,7 +1156,7 @@
   ],
   "rss": {
     "deployed_sha256": "f827ed3643134c2c4f6d8b2c2062abaad1b0ad5229bb56d1b8281394e7cb928d",
-    "last_issue_pubdate": "2026-12-06T22:02:14+00:00",
+    "last_issue_pubdate": "2026-12-06T23:15:54+00:00",
     "published_days": [
       "2026-12-06",
       "2026-12-07"
