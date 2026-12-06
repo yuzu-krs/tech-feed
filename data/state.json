@@ -546,7 +546,7 @@
     }
   ],
   "rss": {
-    "deployed_sha256": "b41db66a7202d50a029d96c8eef5a2868b03b4cd98b6d05a5ae07115fc6f5b00",
+    "deployed_sha256": "150d606c8de762ccee5a9c823f56c94de1454a7fde6df88a169dcbce4da6b1a2",
     "last_issue_pubdate": "2026-12-06T09:09:01+00:00",
     "published_days": [
       "2026-12-06"
