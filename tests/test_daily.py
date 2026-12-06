@@ -15,7 +15,7 @@ from src.main import (
     deliver_discord,
     prepare_issue,
 )
-from src.models import UTC, Benchmark, Entry, RankedModel, Source
+from src.models import UTC, Benchmark, Entry, Leaderboard, RankedModel, Source
 from src.publishers import discord, rss
 
 NOW = datetime(2026, 12, 6, 0, 0, tzinfo=UTC)
@@ -74,10 +74,11 @@ def test_benchmark_every_day_same_day_fixed_and_failure_omitted(monkeypatch):
     config = load_config(ROOT / "config")
     config = Config(
         config.settings, {},
-        (Source("arena_webdev", "LM Arena", "benchmark", "arena_webdev", "https://example.com"),),
+        (Source("arena", "LM Arena", "benchmark", "arena", "https://example.com"),),
     )
-    ranks = Benchmark(tuple(RankedModel(rank, f"Model {rank} (Max)") for rank in range(1, 11)),
-                      date(2026, 12, 4))
+    ranks = Benchmark((Leaderboard(
+        "webdev", tuple(RankedModel(rank, f"Model {rank} (Max)") for rank in range(1, 6)), date(2026, 12, 4)
+    ),))
     calls = []
 
     def collect(*args):
@@ -95,7 +96,7 @@ def test_benchmark_every_day_same_day_fixed_and_failure_omitted(monkeypatch):
     assert prepare_issue(config, run, object(), NOW + timedelta(days=2)) is None
     root = ElementTree.fromstring(rss.render([first, second], config.settings["feed_url"]))
     assert len({item.findtext("guid") for item in root.findall("./channel/item")}) == 2
-    assert all("Model 10 (Max)" in item.findtext("description") for item in root.findall("./channel/item"))
+    assert all("Model 5 (Max)" in item.findtext("description") for item in root.findall("./channel/item"))
     _prune(run, date(2027, 1, 5), 30)
     assert list(run["digests"]) == ["2026-12-07"]
 

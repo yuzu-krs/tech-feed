@@ -7,13 +7,15 @@ from html import escape
 from src.collectors.security import credits
 from src.formatters.common import (
     ARENA_DATASET,
-    ARENA_LEADERBOARD,
     CC_BY,
     FEED_DESCRIPTION,
     FEED_TITLE,
     clean_text,
     daily_title,
     facts,
+    ranking_note,
+    ranking_title,
+    ranking_url,
     safe_url,
     sections,
 )
@@ -240,6 +242,7 @@ a { color: var(--accent); text-underline-offset: 0.15em; }
 .links { list-style: none; margin: 0; padding: 0; }
 .links li { padding: 0.45rem 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
 .links li:last-child { border-bottom: 0; }
+.source { color: var(--muted); font-size: 0.85em; font-weight: 600; }
 .ranking-title { margin: 0 0 0.25rem; font-weight: 600; }
 .ranking { list-style: none; margin: 0; padding: 0; counter-reset: rank; }
 .ranking li {
@@ -251,6 +254,7 @@ a { color: var(--accent); text-underline-offset: 0.15em; }
   overflow-wrap: anywhere;
 }
 .ranking li:last-child { border-bottom: 0; }
+.ranking + .ranking-title { margin-top: 1rem; }
 .ranking li::before {
   content: counter(rank);
   flex: 0 0 2rem;
@@ -263,9 +267,10 @@ a { color: var(--accent); text-underline-offset: 0.15em; }
 .vulns > li:not(.vuln) { padding: 0.2rem 0.25rem; overflow-wrap: anywhere; }
 .vuln { padding: 0.75rem 0.9rem; background: var(--bg); border: 1px solid var(--line); border-radius: 0.6rem; }
 .vuln p { margin: 0; }
-.vuln-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
-.vuln-title { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
-.vuln-title:hover { color: var(--accent); }
+.vuln-head { overflow-wrap: anywhere; }
+.vuln-name a { color: var(--ink); font-weight: 700; }
+.vuln-name a:hover { color: var(--accent); }
+.vuln-head .badge { margin-left: 0.35rem; }
 .badge {
   display: inline-block;
   padding: 0.05rem 0.6rem;
@@ -291,7 +296,6 @@ a { color: var(--accent); text-underline-offset: 0.15em; }
 }
 .vuln-meta > * { display: inline-block; max-width: 100%; }
 .vuln-meta > * + *::before { content: "・"; margin-right: 0.6rem; }
-.vuln-summary { margin-top: 0.35rem; font-size: 0.9rem; overflow-wrap: anywhere; }
 .vector {
   padding: 0 0.3rem;
   background: var(--code-bg);
@@ -351,19 +355,26 @@ def _credit(entries: tuple[Entry, ...]) -> str:
 
 
 def _ranking(benchmark: Benchmark) -> str:
-    title = f"WebDev総合ランキング（{benchmark.published_on:%Y/%m/%d}）"
-    rows = "".join(
-        f"<li>{_text(model.name)}</li>" for model in sorted(benchmark.rows, key=lambda model: model.rank)
-    )
-    return (
-        f'<p class="ranking-title">{_link(title, ARENA_LEADERBOARD)}</p><ol class="ranking">{rows}</ol>'
+    parts = []
+    for board in benchmark.leaderboards:
+        rows = "".join(f"<li>{_text(model.name)}</li>" for model in board.rows)
+        parts.append(
+            f'<p class="ranking-title">{_link(ranking_title(board), ranking_url(board.category))}</p>'
+            f'<ol class="ranking">{rows}</ol>'
+        )
+    parts.append(
         f'<p class="credit">出典 {_link("Arena Team, Arena Leaderboard Dataset", ARENA_DATASET)}'
-        f"（{_link('CC BY 4.0', CC_BY)}、WebDev総合1〜10位を抜粋）</p>"
+        f"（{_link('CC BY 4.0', CC_BY)}、{_text(ranking_note(benchmark))}）</p>"
     )
+    return "".join(parts)
 
 
-def _item(entry: Entry) -> str:
-    return f"<li>{_link(entry.title, entry.url, rel='noopener noreferrer')}</li>"
+def _item(entry: Entry, digest: Digest) -> str:
+    title = _text(entry.title)
+    if entry.category == "news":
+        # AI News reads "Zenn: 記事タイトル"; the title itself stays as the publisher wrote it.
+        title = f'<span class="source">{_text(digest.source_names.get(entry.source, entry.source))}</span>: {title}'
+    return f'<li><a href="{escape(entry.url, quote=True)}" rel="noopener noreferrer">{title}</a></li>'
 
 
 def _badge(text: str, url: str, kind: str) -> str:
@@ -374,42 +385,37 @@ def _badge(text: str, url: str, kind: str) -> str:
     return f'<a class="badge {kind}" href="{escape(url, quote=True)}" rel="noopener noreferrer">{label}</a>'
 
 
-def _vulnerability(entry: Entry) -> str:
-    """A vulnerability card. Every part appears only when a source provided it."""
-    stated, summary = facts(entry)
-    if not stated and not summary:
-        return _item(entry)
-    head, meta = [], []
-    for fact in stated:
-        if fact.kind == "products":
-            meta.append(f'<span class="products">{_text(fact.text)}</span>')
-        elif fact.kind == "rating":
-            head.append(_badge(fact.text, "", f"sev-{fact.level}"))
+def _vulnerability(entry: Entry, digest: Digest) -> str:
+    """One entry per vulnerability: "CVE ID：overview", with the remaining facts below it."""
+    item = facts(entry)
+    if not item.overview and not item.stated:
+        return _item(entry, digest)
+    name = _link(item.identifier, item.url, rel="noopener noreferrer")
+    head = f'<span class="vuln-name">{name}{f"：{_text(item.overview)}" if item.overview else ""}</span>'
+    marks, meta = [], []
+    for fact in item.stated:
+        if fact.kind == "rating":
+            marks.append(_badge(fact.text, "", f"sev-{fact.level}"))
             if fact.detail:
                 meta.append(f'<span class="rating">{_text("CVSS " + fact.detail)}</span>')
             if fact.vector:
                 meta.append(f'<code class="vector">{_text(fact.vector)}</code>')
         elif fact.kind == "kev":
-            head.append(_badge(fact.text, fact.url, "kev"))
-        else:
+            marks.append(_badge(fact.text, fact.url, "kev"))
+        elif fact.url:
             meta.append(_link(fact.text, fact.url, rel="noopener noreferrer"))
-    parts = []
-    if head:
-        parts.append(
-            f'<p class="vuln-head">{_link(entry.title, entry.url, rel="noopener noreferrer")}'
-            f'{"".join(head)}</p>'
-        )
+        else:
+            meta.append(f'<span class="products">{_text(fact.text)}</span>')
+    parts = [f'<p class="vuln-head">{head}{"".join(marks)}</p>']
     if meta:
         parts.append(f'<p class="vuln-meta">{"".join(meta)}</p>')
-    if summary:
-        parts.append(f'<p class="vuln-summary">{_text(summary)}</p>')
     return f'<li class="vuln">{"".join(parts)}</li>'
 
 
-def _section(day: str, category: str, heading: str, entries: tuple[Entry, ...], ranking) -> str:
+def _section(digest: Digest, category: str, heading: str, entries: tuple[Entry, ...]) -> str:
     title, _, origin = heading.partition("｜")
     icon, _, name = title.partition(" ")
-    identifier = f"{day}-{category}"
+    identifier = f"{digest.day.isoformat()}-{category}"
     parts = [
         f'<section class="section cat-{category}" aria-labelledby="{identifier}">',
         f'<h2 id="{identifier}"><span class="icon" aria-hidden="true">{_text(icon)}</span>'
@@ -417,22 +423,24 @@ def _section(day: str, category: str, heading: str, entries: tuple[Entry, ...], 
         + (f'<span class="origin">{_text(origin)}</span>' if origin else "")
         + "</h2>",
     ]
-    if category == "benchmark" and ranking:
-        parts.append(_ranking(ranking))
+    if category == "benchmark" and digest.benchmark:
+        parts.append(_ranking(digest.benchmark))
     elif category == "security":
-        parts.append('<ul class="vulns">' + "".join(map(_vulnerability, entries)) + "</ul>")
+        parts.append('<ul class="vulns">' + "".join(
+            _vulnerability(entry, digest) for entry in entries
+        ) + "</ul>")
         parts.append(_credit(entries))
     else:
-        parts.append('<ul class="links">' + "".join(map(_item, entries)) + "</ul>")
+        parts.append('<ul class="links">' + "".join(_item(entry, digest) for entry in entries) + "</ul>")
     parts.append("</section>")
     return "".join(parts)
 
 
 def _issue(digest: Digest, latest: bool) -> str:
     day = digest.day.isoformat()
-    parts = [_section(day, *section, digest.benchmark) for section in sections(digest)]
+    parts = [_section(digest, *section) for section in sections(digest)]
     count = sum(len(section[2]) for section in sections(digest)) + (
-        len(digest.benchmark.rows) if digest.benchmark else 0
+        sum(len(board.rows) for board in digest.benchmark.leaderboards) if digest.benchmark else 0
     )
     return (
         f'<details class="issue" id="{day}"{" open" if latest else ""}><summary>'

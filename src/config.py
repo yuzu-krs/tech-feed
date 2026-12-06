@@ -18,7 +18,7 @@ SOURCE_CATEGORIES = {
     "zai_models": "models",
     "mistral_models": "models",
     "hf_models": "models",
-    "arena_webdev": "benchmark",
+    "arena": "benchmark",
     "cisa_kev": "security",
     "cve": "security",
     "ghsa": "security",
@@ -59,8 +59,8 @@ def load_config(directory: Path) -> Config:
         limit = limits.get(category)
         if type(limit) is not int or limit < 1:
             raise ValueError(f"invalid max_items for {category}")
-    if limits["benchmark"] != 10:
-        raise ValueError("WebDev requires exactly ten ranks")
+    if limits["benchmark"] != 5:
+        raise ValueError("each Arena ranking requires exactly five ranks")
     http = settings.get("http", {})
     for key in ("timeout_seconds", "attempts", "max_wait_seconds"):
         if type(http.get(key)) is not int or http[key] < 1:

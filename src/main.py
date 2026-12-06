@@ -62,7 +62,7 @@ def _collect(
         try:
             if source.category == "benchmark":
                 ranking = benchmark.collect(source, client, now)
-                _log("source_ok", source=source.id, items=len(ranking.rows))
+                _log("source_ok", source=source.id, items=sum(len(board.rows) for board in ranking.leaderboards))
                 continue
             if source.category == "security":
                 result = security.collect(source, client, previous, now, config.watchlist)
@@ -189,7 +189,8 @@ def prepare_issue(
         {"status": "pending", "content": content} for content in render_chunks(issue)
     ]
     _log("issue_prepared", day=day_key, articles=len(entries),
-         ranking=len(ranking.rows) if ranking else 0, discord_parts=len(run_state["discord"][day_key]))
+         ranking=sum(len(board.rows) for board in ranking.leaderboards) if ranking else 0,
+         discord_parts=len(run_state["discord"][day_key]))
     return issue
 
 

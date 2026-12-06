@@ -3,8 +3,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
 
-from src.collectors.security import advisory
-from src.models import Advisory, Digest, Entry
+from src.collectors.security import advisory, concise
+from src.models import Advisory, Digest, Entry, Leaderboard
 
 CATEGORIES = (
     ("news", "🤖 AI News"),
@@ -13,7 +13,13 @@ CATEGORIES = (
     ("security", "🔐 Security News"),
     ("releases", "🚀 Release News"),
 )
-ARENA_LEADERBOARD = "https://arena.ai/leaderboard/code/webdev"
+ARENA_LEADERBOARD = "https://arena.ai/leaderboard"
+# Where Arena publishes each overall ranking, and how the digest names it.
+ARENA_RANKINGS = {
+    "text": ("Text", "https://arena.ai/leaderboard/chat/text"),
+    "webdev": ("WebDev", "https://arena.ai/leaderboard/code/webdev"),
+    "text_to_image": ("Text-to-Image", "https://arena.ai/leaderboard/image/text-to-image"),
+}
 ARENA_DATASET = "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset"
 ADVISORY_DATASET = "https://github.com/github/advisory-database"
 FEED_TITLE = "tech-feed"
@@ -45,6 +51,36 @@ def safe_url(value: str) -> bool:
         return False
 
 
+def item_text(entry: Entry, digest: Digest) -> str:
+    """The text of an entry's link. AI News names the publisher first; titles stay as published."""
+    if entry.category == "news":
+        return f"{digest.source_names.get(entry.source, entry.source)}: {entry.title}"
+    return entry.title
+
+
+def ranking_name(category: str) -> str:
+    return ARENA_RANKINGS.get(category, (category, ARENA_LEADERBOARD))[0]
+
+
+def ranking_url(category: str) -> str:
+    return ARENA_RANKINGS.get(category, ("", ARENA_LEADERBOARD))[1]
+
+
+def ranking_title(board: Leaderboard) -> str:
+    return f"{ranking_name(board.category)}総合ランキング（{board.published_on:%Y/%m/%d}）"
+
+
+def ranking_note(benchmark) -> str:
+    """What the digest excerpts, for the credit line."""
+    boards = benchmark.leaderboards
+    names = "・".join(ranking_name(board.category) for board in boards)
+    counts = {len(board.rows) for board in boards}
+    if len(counts) != 1:
+        return f"{names}の総合上位を抜粋"
+    ranks = f"総合1〜{counts.pop()}位を抜粋"
+    return names + ranks if len(boards) == 1 else f"{names}の{ranks}"
+
+
 ADVISORY_LABEL = "GitHub Advisory"
 KEV_LABEL = "CISA KEV 登録済み"
 SEVERITY_LABELS = {"critical": "Critical", "high": "High", "medium": "Medium", "low": "Low"}
@@ -74,15 +110,14 @@ def rating(facts) -> tuple[str, str]:
 
 
 def references(entry: Entry, facts: Advisory) -> tuple[tuple[str, str, str], ...]:
-    """Kind, text and URL of the primary records behind a vulnerability, excluding its own link."""
+    """Kind, text and URL of the records behind a vulnerability, other than its CVE record."""
     return tuple(
         (kind, text, url)
         for kind, text, url in (
-            ("record", facts.identifier, facts.record),
             ("advisory", ADVISORY_LABEL, facts.advisory_url),
             ("kev", KEV_LABEL, facts.kev_url),
         )
-        if text and url and url != entry.url and safe_url(url)
+        if url and url != entry.url and safe_url(url)
     )
 
 
@@ -98,26 +133,62 @@ class Fact:
     level: str = ""
 
 
-def facts(entry: Entry) -> tuple[tuple[Fact, ...], str]:
-    """What the sources state about a vulnerability, and its overview.
+@dataclass(frozen=True)
+class Vulnerability:
+    """How a vulnerability reads: "CVE ID：overview", and the facts that do not fit in that line."""
 
-    A statement is present only when a source provided it. Nothing is inferred.
+    identifier: str
+    url: str
+    overview: str = ""
+    stated: tuple[Fact, ...] = ()
+
+
+def _names(text: str, product: str) -> bool:
+    """Whether an overview already names an affected product.
+
+    It does when the name appears as it is listed, or without a leading vendor
+    name; a single shared word such as "kernel" does not count.
+    """
+    words, text = product.casefold().split(), text.casefold()
+    return any(" ".join(words[start:]) in text for start in range(len(words) - 1)) or (
+        product.casefold() in text
+    )
+
+
+def facts(entry: Entry) -> Vulnerability:
+    """What the sources state about a vulnerability.
+
+    The overview is the source's own concise statement. It names a product only
+    when the source did; a statement is present only when a source provided it.
     """
     state = advisory(entry)
+    identifier = clean_text(state.identifier or entry.title)
+    text, products = concise(clean_text(state.summary)), [
+        clean_text(product) for product in state.products
+    ]
+    products = [product for product in products if product]
+    if text and products and not any(_names(text, product) for product in products):
+        text = f"{products[0]} — {text}"
+    overview = text or clean_text(entry.title)
+    if overview == identifier:
+        overview = ""
     label, detail = rating(state)
     stated = (
-        Fact("products", "、".join(clean_text(product) for product in state.products)) if state.products else None,
+        Fact("products", "、".join(
+            product for product in products if not _names(overview, product)
+        )) if products else None,
         Fact("rating", label, detail=detail, vector=clean_text(state.cvss_vector),
              level=severity(state)) if label else None,
-        *(Fact(kind, clean_text(text), url) for kind, text, url in references(entry, state)),
+        *(Fact(kind, clean_text(name), url) for kind, name, url in references(entry, state)),
     )
-    return tuple(fact for fact in stated if fact), clean_text(state.summary)
+    url = state.record if state.identifier and safe_url(state.record) else entry.url
+    return Vulnerability(identifier, url, overview, tuple(fact for fact in stated if fact and fact.text))
 
 
 def sections(digest: Digest) -> Iterator[tuple[str, str, tuple[Entry, ...]]]:
     for category, title in CATEGORIES:
         if category == "benchmark" and digest.benchmark:
-            if digest.benchmark.rows:
+            if digest.benchmark.leaderboards:
                 yield category, f"{title}｜LM Arena", ()
             continue
 

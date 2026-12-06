@@ -13,7 +13,62 @@ sources:
     kind: qiita
     url: https://qiita.com/api/v2/items
     options:
-      tags: [AI, 生成AI, LLM, 機械学習, 深層学習, AIエージェント, MLOps, ChatGPT]
+      tags:
+        # AI全般
+        - AI
+        - 生成AI
+        - LLM
+        - マルチモーダル
+        - 画像生成
+
+        # AI開発
+        - AI駆動開発
+        - AIコーディング
+        - AIエージェント
+        - VibeCoding
+
+        # Copilot関連
+        - GitHubCopilot
+        - Copilot
+        - CopilotStudio
+        - MicrosoftCopilot
+
+        # AI連携
+        - MCP
+        - RAG
+        - A2A
+        - FunctionCalling
+        - AgentSkills
+
+        # AI設計
+        - プロンプトエンジニアリング
+        - コンテキストエンジニアリング
+        - ハーネスエンジニアリング
+        - プロンプト
+
+        # AI運用
+        - LLMOps
+        - LLM評価
+        - AIセキュリティ
+        - AIガバナンス
+
+        # 業務活用
+        - AI活用
+        - 業務自動化
+        - PowerAutomate
+        - PowerPlatform
+
+        # テスト・品質保証
+        - ソフトウェアテスト
+        - テスト自動化
+        - 単体テスト
+        - E2Eテスト
+        - TDD
+        - ミューテーションテスト
+        - Playwright
+        - QA
+        - コードレビュー
+        - 静的解析
   - id: gigazine
     name: GIGAZINE
     category: news
@@ -118,12 +173,12 @@ sources:
     url: https://huggingface.co/api/models
     options: {provider: huggingface, author: HuggingFaceTB}
 
-  - id: arena_webdev
+  - id: arena
     name: LM Arena
     category: benchmark
-    kind: arena_webdev
+    kind: arena
     url: https://datasets-server.huggingface.co/filter
-    options: {config: webdev, split: latest, top_n: 10}
+    options: {configs: [text, webdev, text_to_image], split: latest, top_n: 5}
   - id: cisa_kev
     name: CISA
     category: security

@@ -1,12 +1,12 @@
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from email.message import Message
 from email.utils import format_datetime
 
 import pytest
 
 from src.collectors import ai_models, benchmark, news, security
-from src.http import Response
+from src.http import HttpError, Response
 from src.models import UTC, Entry, Source
 
 NOW = datetime(2026, 12, 6, 0, 0, tzinfo=UTC)
@@ -67,6 +67,53 @@ def test_qiita_filters_returned_tags_and_tracking():
     assert "tag:AI,生成AI" in client.calls[0][1]["query"]
 
 
+def test_qiita_searches_many_tags_in_short_batches():
+    tags = [f"タグ{index}" for index in range(60)]
+    source = Source("qiita", "Qiita", "news", "qiita", "https://qiita.com/api/v2/items", {"tags": tags})
+    rows = [
+        dict(id="1", title="記事", url="https://qiita.com/a/items/1", created_at=NOW.isoformat(),
+             tags=[{"name": name}])
+        for name in ("タグ1", "タグ59")
+    ]
+    client = Client(rows)
+    result = news.collect(source, client, {}, NOW)
+    listed = [
+        tag
+        for _, params in client.calls
+        for tag in params["query"].split(" created:")[0].removeprefix("tag:").split(",")
+    ]
+    assert len(client.calls) > 1 and listed == tags  # every tag once, in the configured order
+    assert len(client.calls) == 6 and result.complete  # sixty tags, ten per search
+    assert len(result.entries) == 1  # an article found by two searches is kept once
+
+
+class Paged(Client):
+    """Answer each requested page with its own outcome: rows, or an error to raise."""
+
+    def __init__(self, pages):
+        super().__init__(None)
+        self.pages = pages
+
+    def get(self, url, *, params=None, **kwargs):
+        self.calls.append((url, params))
+        outcome = self.pages[params["page"]]
+        if isinstance(outcome, Exception):
+            raise outcome
+        headers = Message()
+        headers["Link"] = '<https://qiita.com/api/v2/items?page=2>; rel="next"'
+        return Response(json.dumps(outcome).encode(), headers, url, 200)
+
+
+def test_qiita_keeps_earlier_pages_when_a_later_page_fails():
+    source = Source("qiita", "Qiita", "news", "qiita", "https://qiita.com/api/v2/items", {"tags": ["AI"]})
+    row = dict(id="1", title="記事", url="https://qiita.com/a/items/1", created_at=NOW.isoformat(),
+               tags=[{"name": "AI"}])
+    failed = news.collect(source, Paged({1: [row], 2: HttpError("HTTP 502", status=502)}), {}, NOW)
+    assert [entry.title for entry in failed.entries] == ["記事"] and not failed.complete
+    ended = news.collect(source, Paged({1: [row], 2: [], 3: [row]}), {}, NOW)
+    assert len(ended.entries) == 1 and ended.complete  # an empty page ends a search
+
+
 def test_model_feed_baseline_release_and_non_model_feature():
     source = Source("anthropic", "Anthropic", "models", "anthropic_models", "https://example.com/rss",
                     {"provider": "anthropic"})
@@ -109,28 +156,64 @@ def test_single_openai_announcement_can_identify_two_models():
     assert len({entry.url for entry in names}) == 1
 
 
-def _arena_payload():
-    return {"partial": False, "num_rows_total": 10, "rows": [
+RANKING_CONFIGS = ("text", "webdev", "text_to_image")
+
+
+def _arena_payload(count: int = 5, published: str = "2026-12-04") -> dict:
+    return {"partial": False, "num_rows_total": count, "rows": [
         {"row": {"rank": rank, "model_name": f"Model {rank} (xHigh)", "category": "overall",
-                 "leaderboard_publish_date": "2026-12-04"}}
-        for rank in reversed(range(1, 11))
+                 "leaderboard_publish_date": published}}
+        for rank in reversed(range(1, count + 1))
     ]}
 
 
-def test_arena_uses_official_webdev_overall_rank_and_name():
-    source = Source("arena", "LM Arena", "benchmark", "arena_webdev", "https://example.com/filter")
-    client = Client(_arena_payload())
+class Rankings(Client):
+    """Answer each ranking's request with its own page."""
+
+    def __init__(self, pages: dict):
+        super().__init__(None)
+        self.pages = pages
+
+    def get(self, url, *, params=None, **kwargs):
+        self.data = self.pages[params["config"]]
+        return super().get(url, params=params, **kwargs)
+
+
+def test_arena_collects_the_top_five_of_each_overall_ranking():
+    source = Source("arena", "LM Arena", "benchmark", "arena", "https://example.com/filter",
+                    {"configs": list(RANKING_CONFIGS), "top_n": 5})
+    text = _arena_payload(published="2026-11-22")
+    for item in text["rows"]:  # the dataset numbers this ranking's ranks as floats
+        item["row"]["rank"] = float(item["row"]["rank"])
+    client = Rankings({"text": text, "webdev": _arena_payload(),
+                       "text_to_image": _arena_payload(published="2026-11-29")})
     result = benchmark.collect(source, client, NOW)
-    assert [row.rank for row in result.rows] == list(range(1, 11))
-    assert result.rows[0].name == "Model 1 (xHigh)"
-    params = client.calls[0][1]
-    assert (params["config"], params["split"], params["length"]) == ("webdev", "latest", 10)
-    assert "overall" in params["where"]
+    assert [board.category for board in result.leaderboards] == list(RANKING_CONFIGS)
+    assert [board.published_on for board in result.leaderboards] == [
+        date(2026, 11, 22), date(2026, 12, 4), date(2026, 11, 29)
+    ]
+    assert all([model.rank for model in board.rows] == [1, 2, 3, 4, 5] for board in result.leaderboards)
+    assert result.leaderboards[0].rows[0].name == "Model 1 (xHigh)"
+    queries = [params for _, params in client.calls]
+    assert [params["config"] for params in queries] == list(RANKING_CONFIGS)
+    assert all(
+        (params["split"], params["length"]) == ("latest", 5) and "overall" in params["where"]
+        for params in queries
+    )
 
 
-@pytest.mark.parametrize("bad_input", ["empty", "partial", "dup", "date"])
+def test_one_incomplete_ranking_omits_the_whole_section():
+    source = Source("arena", "LM Arena", "benchmark", "arena", "https://example.com/filter")
+    broken = _arena_payload()
+    broken["partial"] = True
+    pages = {config: broken if config == "text_to_image" else _arena_payload() for config in RANKING_CONFIGS}
+    with pytest.raises(ValueError):
+        benchmark.collect(source, Rankings(pages), NOW)
+
+
+@pytest.mark.parametrize("bad_input", ["empty", "partial", "dup", "date", "fraction"])
 def test_arena_rejects_incomplete_or_inconsistent_data(bad_input):
-    source = Source("arena", "LM Arena", "benchmark", "arena_webdev", "https://example.com/filter")
+    source = Source("arena", "LM Arena", "benchmark", "arena", "https://example.com/filter")
     payload = _arena_payload()
     if bad_input == "empty":
         payload["rows"].pop()
@@ -138,8 +221,10 @@ def test_arena_rejects_incomplete_or_inconsistent_data(bad_input):
         payload["partial"] = True
     elif bad_input == "dup":
         payload["rows"][0]["row"]["rank"] = 1
-    else:
+    elif bad_input == "date":
         payload["rows"][0]["row"]["leaderboard_publish_date"] = "2026-12-05"
+    else:
+        payload["rows"][0]["row"]["rank"] = 2.5
     with pytest.raises(ValueError):
         benchmark.collect(source, Client(payload), NOW)
 
@@ -229,6 +314,31 @@ def test_merged_records_share_details_but_prefer_the_plain_overview():
     assert (merged.summary, merged.cvss) == ("CNA overview.", 98)
     assert merged.products == ("Example Gateway", "Gateway (pip)")
     assert security.carries_advisory(merged) and not security.carries_advisory(security.merge([plain])[0])
+
+
+def test_overview_is_the_most_concise_statement_a_source_wrote():
+    long_text = "A vulnerability was found in Example Gateway 1.2.3. This affects the login form. " * 8
+    # A title that is already concise wins over a long description.
+    assert security._overview(long_text, "Example Gateway login bypass") == "Example Gateway login bypass"
+    # The digest's own language comes first.
+    assert security._overview("日本語の概要。", "Example Gateway login bypass") == "日本語の概要。"
+    # Otherwise the description keeps its opening sentences, or a cut of its opening sentence.
+    opening = "A vulnerability was found in Example Gateway 1.2.3. This affects the login form."
+    kept = security._overview(long_text)
+    assert kept == opening + " A vulnerability was found in Example Gateway 1.2.3." and len(kept) <= 160
+    cut = security._overview("word " * 60)
+    assert len(cut) <= 160 and cut.endswith("…") and cut.startswith("word word")
+    assert security._overview(None, "") == ""
+
+
+def test_cve_record_prefers_a_concise_title_to_a_long_english_description():
+    record = _cve_record(
+        "CVE-2026-0008", title="Example Gateway Form_Login improper authentication",
+        descriptions=[{"lang": "en", "value": "A vulnerability has been found in Example Gateway 1.2.3. "
+                                               + "This affects the login form. " * 8}],
+        metrics=[{"cvssV3_1": {"baseScore": 9.1}}],
+    )
+    assert _cve_entry(record).summary == "Example Gateway Form_Login improper authentication"
 
 
 def _cve_entry(record: dict) -> Entry:

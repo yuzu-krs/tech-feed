@@ -4,7 +4,7 @@ retention_days: 30
 max_items:
   news: 12
   models: 8
-  benchmark: 10
+  benchmark: 5
   security: 10
   releases: 8
 http:

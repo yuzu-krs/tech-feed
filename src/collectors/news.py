@@ -14,11 +14,14 @@ from src.collectors.rss import (
     parse_datetime,
     text_value,
 )
-from src.http import HttpClient
+from src.http import HttpClient, HttpError
 from src.models import Collection, Entry, Source
 
 _JAPAN_TIME = timezone(timedelta(hours=9))
 _PAGE_SIZE = 100
+# Qiita fails a search that lists many tags, on its first page and again on later ones
+# (HTTP 502); ten per search is the most that paginates reliably.
+_TAGS_PER_SEARCH = 10
 _NEXT_PAGE = re.compile(r'\brel\s*=\s*["\']?next\b', re.IGNORECASE)
 _JAPANESE_RELEASE = re.compile(
     r"""^[\s」』】"')）]*(?:[がをのは、,\s]|など)*(?:新規|正式|一般)?"""
@@ -45,15 +48,44 @@ def _qiita_entries(
     ) or not configured_tags:
         raise ValueError("Qiita requires a list of search tags")
     tags = {normalize("NFKC", tag).casefold() for tag in configured_tags}
-    search = f"tag:{','.join(configured_tags)} created:>={cutoff.astimezone(_JAPAN_TIME).date()}"
+    found: dict[str, Entry] = {}
+    complete = True
+    for batch in _batches(configured_tags):
+        entries, done = _qiita_search(source, client, batch, tags, cutoff, now)
+        found.update((entry.key, entry) for entry in entries)
+        complete &= done
+    return list(found.values()), complete
+
+
+def _batches(tags: list[str]):
+    """Group tags into searches Qiita can answer, in the configured order."""
+    for start in range(0, len(tags), _TAGS_PER_SEARCH):
+        yield tags[start:start + _TAGS_PER_SEARCH]
+
+
+def _qiita_search(
+    source: Source, client: HttpClient, batch: list[str], tags: set[str], cutoff: datetime, now: datetime
+) -> tuple[list[Entry], bool]:
+    """Read every page of one search; keep the items that carry one of the digest's tags.
+
+    Qiita advertises a next page after its last results and fails the later pages
+    of a broad search: an empty page ends the search, and a failed page keeps
+    what the earlier pages held and leaves the search incomplete.
+    """
+    search = f"tag:{','.join(batch)} created:>={cutoff.astimezone(_JAPAN_TIME).date()}"
     entries = []
     for page in range(1, 101):
-        response = client.get(
-            source.url, params={"page": page, "per_page": _PAGE_SIZE, "query": search}
-        )
-        records = response.json()
+        try:
+            response = client.get(
+                source.url, params={"page": page, "per_page": _PAGE_SIZE, "query": search}
+            )
+            records = response.json()
+        except HttpError:
+            return entries, False
         if not isinstance(records, list) or not all(isinstance(row, dict) for row in records):
             raise ValueError("unexpected Qiita items response")
+        if not records:
+            return entries, True
         for record in records:
             published = parse_datetime(record.get("created_at"))
             if published is None or not cutoff < published <= now:

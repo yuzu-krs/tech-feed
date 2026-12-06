@@ -70,9 +70,17 @@ class RankedModel:
 
 
 @dataclass(frozen=True)
-class Benchmark:
+class Leaderboard:
+    """One of Arena's overall rankings: its name in the dataset, its models and when Arena published them."""
+
+    category: str
     rows: tuple[RankedModel, ...]
     published_on: date
+
+
+@dataclass(frozen=True)
+class Benchmark:
+    leaderboards: tuple[Leaderboard, ...]
 
 
 @dataclass(frozen=True)

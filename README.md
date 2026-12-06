@@ -6,13 +6,13 @@
 
 | カテゴリ | 内容 | 最大件数 |
 | --- | --- | ---: |
-| 🤖 AI News | Zenn、Qiita、GIGAZINEのAI関連記事 | 12 |
+| 🤖 AI News | Zenn、Qiita、GIGAZINEのAI関連記事（「Zenn: 記事タイトル」の形式） | 12 |
 | 🆕 New AI Models | 公式のモデル公開、APIへの追加、モデル重みの公開 | 8 |
-| 📊 AI Benchmark Daily | Code Arena（WebDev）の総合1〜10位 | 10 |
+| 📊 AI Benchmark Daily | Text・WebDev・Text-to-Imageの総合1〜5位 | 15 |
 | 🔐 Security News | CISA KEV、CVE List V5、GitHub Advisory（対象製品・CVSS・概要つき） | 10 |
 | 🚀 Release News | GitHub Changelog、監視対象のGitHub Releases | 8 |
 
-通常の記事はタイトルと元記事へのリンクを掲載します。WebDevは毎日取得し、順位、正式なモデル名、データ公開日と出典を掲載します。取得エラーや欠番がある日はWebDev欄を省略します。Security Newsでは各項目に対象製品、CVSS（基本値・バージョン・提供元・ベクトル）、CISA KEVへの登録の有無、勧告の概要の抜粋（最大280文字）を添えます。CVSSはバージョンをまたいで比較せず、最も新しいバージョンの評価を採用します。概要は日本語があれば日本語、なければ英語です。情報源が提供していない項目は表示しません。 [情報源の利用条件](SOURCES.md)
+通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは「Zenn: 記事タイトル」のように情報源名を先頭に置き、タイトルは原文のままです。AI Benchmark DailyはText・WebDev・Text-to-Imageを毎日取得し、それぞれの総合1〜5位の順位、正式なモデル名、データ公開日と出典を掲載します。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID：概要」の1項目で示します。概要は情報源自身の簡潔な説明（最大160文字、日本語があれば日本語、なければ英語）で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。あわせてCVSS（基本値・バージョン・提供元・ベクトル）とCISA KEVへの登録の有無を表示します。CVSSはバージョンをまたいで比較せず、最も新しいバージョンの評価を採用します。情報源が提供していない項目は表示しません。 [情報源の利用条件](SOURCES.md)
 
 ブラウザで [公開ページ](https://yuzu-krs.github.io/tech-feed/) を開くと、購読用URL（コピーボタンつき）と日次号の一覧が表示されます。最新号は展開され、過去の号は日付ごとに折りたたまれます。危険度はCVSSに応じて色分けします。外部ライブラリやCDNは使わず、JavaScriptはコピーボタンだけです。ページはRSSと同じ日次号から生成する静的なHTMLです。
 
@@ -63,9 +63,9 @@ python -m venv .venv
 
 | 設定 | 操作 |
 | --- | --- |
-| 情報源とAIトピック | [config/sources.yml](config/sources.yml) を編集します。Zennトピックを追加する場合は固有IDと公式RSSを指定します。一時停止には `enabled: false` を指定します。 |
+| 情報源とAIトピック | [config/sources.yml](config/sources.yml) を編集します。Zennトピックを追加する場合は固有IDと公式RSSを指定します。Qiitaの対象タグは同じファイルの `tags` で指定します。一時停止には `enabled: false` を指定します。 |
 | 監視製品とリポジトリ | [config/watchlist.yml](config/watchlist.yml) に製品・パッケージ名や、公開リポジトリの `owner/repo` を追加します。 |
-| 掲載上限、公開URL、HTTP設定 | [config/settings.yml](config/settings.yml) を編集します。WebDevは公式1〜10位を掲載します。 |
+| 掲載上限、公開URL、HTTP設定 | [config/settings.yml](config/settings.yml) を編集します。ランキングは各5位までを掲載します。 |
 | 配信時刻 | [.github/workflows/daily.yml](.github/workflows/daily.yml) のcronとタイムゾーンを編集します。 |
 
 ## トラブルシューティング

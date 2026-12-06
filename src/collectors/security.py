@@ -32,7 +32,8 @@ DELTA_ASSET = re.compile(r"(\d{4}-\d{2}-\d{2})_delta_CVEs_at_\d{4}Z\.zip")
 MAX_ARCHIVES = 12
 MAX_RECORDS_PER_RUN = 400
 MAX_GHSA_PAGES = 20
-MAX_SUMMARY = 280
+MAX_OVERVIEW = 160
+SENTENCE_END = re.compile(r"[.!?。](?=\s|$)")
 MAX_PRODUCTS = 6
 NO_VENDOR = {"", "-", "$*", "n/a", "na", "none", "unknown"}
 MARKDOWN_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
@@ -234,30 +235,46 @@ def _number(value: object) -> int:
     return 0
 
 
-def _summary(text: object) -> str:
-    """Bound an upstream overview and drop the Markdown that frames it."""
+def _plain(text: object) -> str:
+    """Upstream text as one line of plain text, without the Markdown that frames it."""
     if not isinstance(text, str):
         return ""
-    plain = " ".join(MARKDOWN_LINK.sub(r"\1", text).replace("`", "").replace("**", "").split())
-    if len(plain) > MAX_SUMMARY:
-        cut = plain[: MAX_SUMMARY - 1]
-        space = cut.rfind(" ")
-        plain = (cut[:space] if space > MAX_SUMMARY // 2 else cut).rstrip(",;:") + "…"
-    return plain
+    return " ".join(MARKDOWN_LINK.sub(r"\1", text).replace("`", "").replace("**", "").split())
 
 
-def _description(descriptions: object) -> str:
-    """Read the CNA overview, preferring the language of the digest."""
+def concise(text: str) -> str:
+    """Keep a statement to its opening sentences, or to a cut at a word boundary."""
+    if len(text) <= MAX_OVERVIEW:
+        return text
+    ends = [match.end() for match in SENTENCE_END.finditer(text) if match.end() <= MAX_OVERVIEW]
+    if ends:
+        return text[: ends[-1]]
+    cut = text[: MAX_OVERVIEW - 1]
+    space = cut.rfind(" ")
+    return (cut[:space] if space > MAX_OVERVIEW // 2 else cut).rstrip(",;:") + "…"
+
+
+def _overview(*candidates: object) -> str:
+    """The first statement of a vulnerability that is already concise.
+
+    Sources are offered best first: a Japanese description, a title, an English
+    description. When none is concise, the opening of the first one is kept.
+    """
+    stated = [plain for plain in map(_plain, candidates) if plain]
+    return next(
+        (plain for plain in stated if len(plain) <= MAX_OVERVIEW), concise(stated[0]) if stated else ""
+    )
+
+
+def _descriptions(cna: dict) -> tuple[list[str], list[str]]:
+    """The CNA's descriptions in Japanese, and the rest."""
     rows = [
         (str(row.get("lang", "")).lower(), row["value"])
-        for row in descriptions or []
+        for row in cna.get("descriptions") or []
         if isinstance(row, dict) and isinstance(row.get("value"), str)
-    ] if isinstance(descriptions, list) else []
-    for language in ("ja", "en"):
-        found = next((value for lang, value in rows if lang.startswith(language)), None)
-        if found is not None:
-            return _summary(found)
-    return _summary(rows[0][1]) if rows else ""
+    ]
+    japanese = [value for language, value in rows if language.startswith("ja")]
+    return japanese, [value for language, value in rows if not language.startswith("ja")]
 
 
 def _product(vendor: object, product: object) -> str:
@@ -356,7 +373,7 @@ def _collect_kev(source: Source, client: HttpClient, state: dict, watched: set[s
                 source_preference=3, active=True, kev=True,
                 impact=bool(IMPACT.search(title)),
                 watched=_is_watched([row.get("product", "")], watched),
-                summary=_summary(row.get("shortDescription")),
+                summary=_overview(row.get("shortDescription")),
                 products=_products([_product(row.get("vendorProject"), row.get("product"))]),
             )
             entries.append(entry)
@@ -443,6 +460,7 @@ def _cve_entry(
     active = False
     affected = []
     ratings: list[Rating] = []
+    japanese, others = _descriptions(cna)
     products = [
         _product(item.get("vendor"), item.get("product") or item.get("packageName"))
         for item in cna.get("affected", [])
@@ -478,7 +496,7 @@ def _cve_entry(
         _parse_time(meta.get("dateUpdated") or meta.get("datePublished") or fetched_at),
         source_preference=1, score=score, active=active, watched=_is_watched(affected, watched),
         impact=bool(IMPACT.search(cna.get("title") or "")),
-        summary=_description(cna.get("descriptions")) or _summary(cna.get("title")),
+        summary=_overview(*japanese, cna.get("title"), *others),
         products=_products(products), cvss_version=version, cvss_source=publisher, cvss_vector=vector,
     )
 
@@ -644,7 +662,7 @@ def _ghsa_entry(source: Source, row: dict, since: datetime, watched: set[str]) -
     return _entry(
         source, identifier, title, f"https://github.com/advisories/{ghsa}", modified,
         source_preference=2, score=score, watched=_is_watched(affected, watched),
-        impact=bool(IMPACT.search(title)), ghsa=ghsa, summary=_summary(_ghsa_overview(row)),
+        impact=bool(IMPACT.search(title)), ghsa=ghsa, summary=_overview(_ghsa_overview(row)),
         products=_products([
             f"{package['name']} ({package['ecosystem']})" if package.get("ecosystem") else package["name"]
             for package in packages if isinstance(package.get("name"), str)

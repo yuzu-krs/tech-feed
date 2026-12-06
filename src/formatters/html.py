@@ -5,10 +5,13 @@ from html import escape
 from src.collectors.security import credits
 from src.formatters.common import (
     ARENA_DATASET,
-    ARENA_LEADERBOARD,
     CC_BY,
     clean_text,
     facts,
+    item_text,
+    ranking_note,
+    ranking_title,
+    ranking_url,
     sections,
 )
 from src.models import Benchmark, Digest, Entry
@@ -19,15 +22,17 @@ def _link(title: str, url: str) -> str:
 
 
 def _ranking(benchmark: Benchmark) -> str:
-    title = f"WebDev総合ランキング（{benchmark.published_on:%Y/%m/%d}）"
-    models = "".join(
-        f'<li value="{model.rank}">{escape(clean_text(model.name))}</li>'
-        for model in sorted(benchmark.rows, key=lambda model: model.rank)
-    )
-    return (
-        f"<p>{_link(title, ARENA_LEADERBOARD)}</p><ol>{models}</ol>"
+    blocks = []
+    for board in benchmark.leaderboards:
+        models = "".join(
+            f'<li value="{model.rank}">{escape(clean_text(model.name))}</li>'
+            for model in sorted(board.rows, key=lambda model: model.rank)
+        )
+        title = _link(ranking_title(board), ranking_url(board.category))
+        blocks.append(f"<p>{title}</p><ol>{models}</ol>")
+    return "".join(blocks) + (
         f"<p>出典 {_link('Arena Team, Arena Leaderboard Dataset', ARENA_DATASET)}"
-        f"（{_link('CC BY 4.0', CC_BY)}、WebDev総合1〜10位を抜粋）</p>"
+        f"（{_link('CC BY 4.0', CC_BY)}、{escape(ranking_note(benchmark))}）</p>"
     )
 
 
@@ -44,14 +49,25 @@ def _credit(entries: tuple[Entry, ...]) -> str:
 
 
 def _security_item(entry: Entry) -> str:
-    """A vulnerability: what the sources state, then the overview; each line only if provided."""
-    stated, summary = facts(entry)
-    parts = []
-    for fact in stated:
-        text = fact.text + (f"（{fact.detail}）" if fact.detail else "")
-        parts.append(_link(text, fact.url) if fact.url else escape(f"{text} {fact.vector}".rstrip()))
-    lines = ["｜".join(parts), escape(summary)]
-    return "".join(f"<br>{line}" for line in lines if line)
+    """A vulnerability as "CVE ID：overview", then the facts that do not fit in that line."""
+    item = facts(entry)
+    if not item.overview and not item.stated:
+        return _link(entry.title, entry.url)
+    headline = _link(item.identifier, item.url) + (f"：{escape(item.overview)}" if item.overview else "")
+    marks, details = [], []
+    for fact in item.stated:
+        if fact.kind == "rating":
+            marks.append(escape(fact.text))
+            if fact.detail:
+                details.append(escape(f"CVSS {fact.detail}"))
+            if fact.vector:
+                details.append(escape(fact.vector))
+        elif fact.kind == "kev":
+            marks.append(_link(fact.text, fact.url) if fact.url else escape(fact.text))
+        else:
+            details.append(_link(fact.text, fact.url) if fact.url else escape(fact.text))
+    lines = [headline + (f"（{'、'.join(marks)}）" if marks else ""), "｜".join(details)]
+    return lines[0] + (f"<br>{lines[1]}" if lines[1] else "")
 
 
 def render(digest: Digest) -> str:
@@ -63,7 +79,7 @@ def render(digest: Digest) -> str:
             continue
 
         items = "".join(
-            f"<li>{_link(entry.title, entry.url)}{_security_item(entry) if category == 'security' else ''}</li>"
+            f"<li>{_security_item(entry) if category == 'security' else _link(item_text(entry, digest), entry.url)}</li>"
             for entry in entries
         )
         blocks.append(f"<ul>{items}</ul>")

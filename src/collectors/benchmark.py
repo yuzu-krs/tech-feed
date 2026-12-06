@@ -1,17 +1,24 @@
-"""Collect the published overall ranking from Arena's public dataset."""
+"""Collect Arena's published overall rankings from its public dataset."""
 
 from datetime import date, datetime
 
 from src.http import HttpClient
-from src.models import Benchmark, RankedModel, Source
+from src.models import Benchmark, Leaderboard, RankedModel, Source
+
+RANKINGS = ("text", "webdev", "text_to_image")
 
 
 def collect(source: Source, client: HttpClient, now: datetime) -> Benchmark:
-    """Require all ten official positions from one current data response."""
-    top_n = int(source.options.get("top_n", 10))
+    """Require every ranking's official positions, each from one current data response."""
+    rankings = source.options.get("configs") or list(RANKINGS)
+    return Benchmark(tuple(_ranking(source, client, config) for config in rankings))
+
+
+def _ranking(source: Source, client: HttpClient, config: str) -> Leaderboard:
+    top_n = int(source.options.get("top_n", 5))
     query = {
         "dataset": "lmarena-ai/leaderboard-dataset",
-        "config": source.options.get("config", "webdev"),
+        "config": config,
         "split": source.options.get("split", "latest"),
         "where": f'''"category"='overall' AND "rank">=1 AND "rank"<={top_n}''',
         "orderby": '"rank"',
@@ -37,18 +44,21 @@ def collect(source: Source, client: HttpClient, now: datetime) -> Benchmark:
         rank = record.get("rank")
         name = record.get("model_name")
         published = record.get("leaderboard_publish_date")
+        # The dataset numbers some rankings' ranks as floats.
         if (
-            type(rank) is not int
+            type(rank) not in (int, float)
             or not 1 <= rank <= top_n
-            or rank in rows
+            or rank != int(rank)
+            or int(rank) in rows
             or not isinstance(name, str)
             or not name.strip()
             or not isinstance(published, str)
         ):
             raise ValueError("invalid Arena model, date or rank")
         dates.add(date.fromisoformat(published))
-        rows[rank] = RankedModel(rank=rank, name=name)
+        rows[int(rank)] = RankedModel(rank=int(rank), name=name)
     if len(dates) != 1 or len(rows) != top_n:
         raise ValueError("Arena ranks do not form a single complete snapshot")
-    return Benchmark(rows=tuple(rows[rank] for rank in range(1, top_n + 1)),
-                     published_on=dates.pop())
+    return Leaderboard(
+        category=config, rows=tuple(rows[rank] for rank in range(1, top_n + 1)), published_on=dates.pop()
+    )

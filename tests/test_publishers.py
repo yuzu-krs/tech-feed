@@ -9,7 +9,7 @@ from xml.etree import ElementTree
 import pytest
 
 from src.formatters.markdown import message_length, render_chunks
-from src.models import UTC, Benchmark, Digest, Entry, RankedModel
+from src.models import UTC, Benchmark, Digest, Entry, Leaderboard, RankedModel
 from src.publishers import discord, rss
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,8 +18,9 @@ NOW = datetime(2026, 12, 6, 0, 0, tzinfo=UTC)
 
 
 def test_rss_and_discord_render_same_rankings_and_safe_links():
-    ranking = Benchmark(tuple(RankedModel(n, f"Official {n} (xHigh)") for n in range(1, 11)),
-                        date(2026, 12, 4))
+    ranking = Benchmark((Leaderboard(
+        "webdev", tuple(RankedModel(n, f"Official {n} (xHigh)") for n in range(1, 6)), date(2026, 12, 4)
+    ),))
     entry = Entry("news", "zenn", "試験 & <tag> [リンク]", "https://zenn.dev/a/articles/a?x=1&y=2",
                   "test:news", NOW)
     unsafe = Entry("news", "zenn", "bad url", "javascript:alert(1)", "test:unsafe", NOW)
@@ -32,8 +33,8 @@ def test_rss_and_discord_render_same_rankings_and_safe_links():
     assert item.findtext("guid") == "urn:tech-feed:daily:2026-12-06"
     assert item.find("guid").get("isPermaLink") == "false"
     assert "試験 &amp; &lt;tag&gt;" in html
-    assert all(f"Official {n} (xHigh)" in html for n in range(1, 11))
-    assert all(f"Official {n} \\(xHigh\\)" in markdown for n in range(1, 11))
+    assert all(f"Official {n} (xHigh)" in html for n in range(1, 6))
+    assert all(f"Official {n} \\(xHigh\\)" in markdown for n in range(1, 6))
     assert "https://arena.ai/leaderboard/code/webdev" in html and "CC BY 4.0" in markdown
     assert "javascript:" not in html and "javascript:" not in markdown
 

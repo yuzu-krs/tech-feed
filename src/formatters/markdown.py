@@ -5,10 +5,13 @@ from urllib.parse import quote
 from src.formatters.common import (
     ADVISORY_DATASET,
     ARENA_DATASET,
-    ARENA_LEADERBOARD,
     CC_BY,
     clean_text,
     daily_title,
+    item_text,
+    ranking_note,
+    ranking_title,
+    ranking_url,
     sections,
 )
 from src.models import Benchmark, Digest
@@ -48,16 +51,17 @@ def _link(title: str, url: str, limit: int = MAX_MESSAGE_LENGTH) -> str:
 
 
 def _ranking(benchmark: Benchmark) -> list[str]:
-    title = f"WebDev総合ランキング（{benchmark.published_on:%Y/%m/%d}）"
-    rows = [
-        f"{model.rank}. {_escape(model.name, 400)}"
-        for model in sorted(benchmark.rows, key=lambda model: model.rank)
-    ]
+    lines = []
+    for board in benchmark.leaderboards:
+        lines.append(_link(ranking_title(board), ranking_url(board.category)))
+        lines.extend(
+            f"{model.rank}. {_escape(model.name, 400)}"
+            for model in sorted(board.rows, key=lambda model: model.rank)
+        )
     return [
-        _link(title, ARENA_LEADERBOARD),
-        *rows,
+        *lines,
         f"出典 {_link('Arena Team, Arena Leaderboard Dataset', ARENA_DATASET)}"
-        f"（{_link('CC BY 4.0', CC_BY)}、WebDev総合1〜10位を抜粋）",
+        f"（{_link('CC BY 4.0', CC_BY)}、{_escape(ranking_note(benchmark))}）",
     ]
 
 
@@ -73,7 +77,7 @@ def _sections(digest: Digest, title: str) -> Iterator[tuple[str, list[str]]]:
         lines = []
         has_advisory = False
         for entry in entries:
-            if link := _link(entry.title, entry.url, limit):
+            if link := _link(item_text(entry, digest), entry.url, limit):
                 lines.append(f"・{link}")
                 has_advisory |= entry.source == "github_advisory"
             else:
