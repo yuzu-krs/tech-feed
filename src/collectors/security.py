@@ -8,11 +8,12 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import PurePosixPath
+from typing import NamedTuple
 from urllib.parse import urlsplit
 from zipfile import BadZipFile, ZipFile
 
 from src.http import HttpClient, HttpError
-from src.models import Collection, Entry, Source
+from src.models import Advisory, Collection, Entry, Source
 
 UTC = timezone.utc
 CVE_ID = re.compile(r"CVE-[0-9]{4}-[0-9]{4,}", re.IGNORECASE)
@@ -31,6 +32,48 @@ DELTA_ASSET = re.compile(r"(\d{4}-\d{2}-\d{2})_delta_CVEs_at_\d{4}Z\.zip")
 MAX_ARCHIVES = 12
 MAX_RECORDS_PER_RUN = 400
 MAX_GHSA_PAGES = 20
+MAX_SUMMARY = 280
+MAX_PRODUCTS = 6
+NO_VENDOR = {"", "-", "$*", "n/a", "na", "none", "unknown"}
+MARKDOWN_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+CVSS_VECTOR = re.compile(r"CVSS:(\d+\.\d+)/", re.IGNORECASE)
+CVSS_KEY = re.compile(r"cvss[vV](\d)_(\d)$")
+ADVISORY_SOURCE = "GitHub Advisory Database"
+KEV_CATALOG = "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+ADVISORY_RECORD = "https://github.com/advisories/"
+# The CVE Program asks copies to carry MITRE's copyright designation and its licence;
+# GitHub asks for a link and CC BY 4.0; FIRST asks to be named as the owner of CVSS.
+CVE_NOTICE = ("CVE Program Terms of Use", "https://www.cve.org/Legal/TermsOfUse")
+ADVISORY_NOTICE = ("CC BY 4.0・一部抜粋", "https://creativecommons.org/licenses/by/4.0/")
+CVSS_NOTICE = ("FIRST.Org, Inc. が所有・許可を得て使用", "")
+VECTOR = re.compile(r"[A-Za-z0-9:/.]{1,100}")
+
+
+class Rating(NamedTuple):
+    """One CVSS assessment: version, the provider that published it, base score and vector."""
+
+    version: str
+    provider: str
+    score: int
+    vector: str = ""
+
+
+class Credit(NamedTuple):
+    """A database a section draws on, with the notice its licence asks for."""
+
+    name: str
+    url: str
+    notice: str = ""
+    notice_url: str = ""
+
+
+# id, name, link and the notice each security database's licence asks for.
+DATABASES = (
+    ("cisa_kev", "CISA KEV", KEV_CATALOG, ("", "")),
+    ("cve_list_v5", "CVE List V5", "https://www.cve.org/", CVE_NOTICE),
+    ("github_advisory", "GitHub Advisory Database", ADVISORY_RECORD, ADVISORY_NOTICE),
+    ("cvss", "CVSS", "https://www.first.org/cvss/", CVSS_NOTICE),
+)
 
 
 def collect(
@@ -76,17 +119,75 @@ def merge(entries: list[Entry]) -> list[Entry]:
             base, separator, event = alias.rpartition(":")
             if separator and cve_by_ghsa.get(base) == key:
                 all_keys.add(f"{key}:{event}")
+        # CISA and the CNA write plain overviews; an advisory repeats them in Markdown.
+        overviews = sorted(
+            group, key=lambda entry: (entry.source == "github_advisory", -entry.priority[-1])
+        )
+        version, publisher, score, vector = _strongest_rating(
+            [Rating(e.cvss_version, e.cvss_source, e.cvss, e.cvss_vector) for e in group if e.cvss]
+        )
         merged.append(
             replace(
                 preferred,
                 key=key,
                 aliases=tuple(sorted(all_keys - {key})),
                 published_at=max(entry.published_at for entry in group),
-                priority=tuple(map(max, zip(*(entry.priority for entry in group)))),
+                priority=_rated_priority(group, score),
+                summary=next((entry.summary for entry in overviews if entry.summary), ""),
+                products=_products([product for entry in overviews for product in entry.products]),
+                cvss=score, cvss_version=version, cvss_source=publisher, cvss_vector=vector,
             )
         )
     return sorted(
         merged, key=lambda entry: (entry.priority, entry.published_at, entry.key), reverse=True
+    )
+
+
+def carries_advisory(entry: Entry) -> bool:
+    """Whether the CC BY 4.0 GitHub Advisory Database contributed to an entry."""
+    return entry.source == "github_advisory" or any(
+        alias.startswith("security:GHSA-") for alias in entry.aliases
+    )
+
+
+def in_kev(entry: Entry) -> bool:
+    """Whether CISA lists the entry's CVE in its Known Exploited Vulnerabilities catalog."""
+    return f"{entry.key}:kev" in entry.aliases
+
+
+def advisory(entry: Entry) -> Advisory:
+    """What is known about a vulnerability beyond its title and link.
+
+    Each field stays empty when the sources did not provide it; nothing is inferred.
+    """
+    match = CVE_ID.fullmatch(entry.key.removeprefix("security:"))
+    return Advisory(
+        products=entry.products,
+        summary=entry.summary,
+        cvss=entry.cvss,
+        cvss_version=entry.cvss_version,
+        cvss_source=entry.cvss_source,
+        cvss_vector=entry.cvss_vector,
+        kev=in_kev(entry),
+        identifier=match[0] if match else "",
+        record=_cve_url(match[0]) if match else "",
+        kev_url=f"{KEV_CATALOG}?field_cve={match[0]}" if match and in_kev(entry) else "",
+        advisory_url=next((f"{ADVISORY_RECORD}{alias.removeprefix('security:')}" for alias in entry.aliases
+                           if alias.startswith("security:GHSA-")), ""),
+    )
+
+
+def credits(entries) -> tuple[Credit, ...]:
+    """The security databases whose records a section draws on.
+
+    GitHub Advisory Database content is CC BY 4.0, so a merged entry that carries
+    any of it keeps that credit even when another database wrote its title.
+    """
+    used = {entry.source for entry in entries}
+    used |= {"github_advisory" for entry in entries if carries_advisory(entry)}
+    used |= {"cvss" for entry in entries if entry.cvss}
+    return tuple(
+        Credit(name, url, *notice) for key, name, url, notice in DATABASES if key in used
     )
 
 
@@ -133,6 +234,50 @@ def _number(value: object) -> int:
     return 0
 
 
+def _summary(text: object) -> str:
+    """Bound an upstream overview and drop the Markdown that frames it."""
+    if not isinstance(text, str):
+        return ""
+    plain = " ".join(MARKDOWN_LINK.sub(r"\1", text).replace("`", "").replace("**", "").split())
+    if len(plain) > MAX_SUMMARY:
+        cut = plain[: MAX_SUMMARY - 1]
+        space = cut.rfind(" ")
+        plain = (cut[:space] if space > MAX_SUMMARY // 2 else cut).rstrip(",;:") + "…"
+    return plain
+
+
+def _description(descriptions: object) -> str:
+    """Read the CNA overview, preferring the language of the digest."""
+    rows = [
+        (str(row.get("lang", "")).lower(), row["value"])
+        for row in descriptions or []
+        if isinstance(row, dict) and isinstance(row.get("value"), str)
+    ] if isinstance(descriptions, list) else []
+    for language in ("ja", "en"):
+        found = next((value for lang, value in rows if lang.startswith(language)), None)
+        if found is not None:
+            return _summary(found)
+    return _summary(rows[0][1]) if rows else ""
+
+
+def _product(vendor: object, product: object) -> str:
+    """Name an affected product without repeating its vendor."""
+    vendor = " ".join(unicodedata.normalize("NFKC", vendor).split()) if isinstance(vendor, str) else ""
+    product = " ".join(unicodedata.normalize("NFKC", product).split()) if isinstance(product, str) else ""
+    if not product or vendor.casefold() in NO_VENDOR or vendor.casefold() in product.casefold():
+        return product
+    return f"{vendor} {product}"
+
+
+def _products(names: list[str]) -> tuple[str, ...]:
+    """Keep distinct product names in the order the sources listed them."""
+    seen: dict[str, str] = {}
+    for name in names:
+        if name:
+            seen.setdefault(_product_name(name), name)
+    return tuple(seen.values())[:MAX_PRODUCTS]
+
+
 def _entry(
     source: Source,
     identifier: str,
@@ -147,6 +292,11 @@ def _entry(
     active: bool = False,
     kev: bool = False,
     ghsa: str | None = None,
+    summary: str = "",
+    products: tuple[str, ...] = (),
+    cvss_version: str = "",
+    cvss_source: str = "",
+    cvss_vector: str = "",
 ) -> Entry | None:
     if not (score >= 70 or watched or impact or active or kev):
         return None
@@ -170,6 +320,12 @@ def _entry(
         aliases=tuple(events),
         priority=(int(kev), int(active), int(score >= 90), int(watched), int(impact),
                   score, source_preference),
+        summary=summary,
+        products=products,
+        cvss=score,
+        cvss_version=cvss_version,
+        cvss_source=cvss_source,
+        cvss_vector=cvss_vector,
     )
 
 
@@ -194,12 +350,14 @@ def _collect_kev(source: Source, client: HttpClient, state: dict, watched: set[s
             raise ValueError("invalid CVE identifier in CISA KEV catalog")
         if identifier not in known and not initial:
             title = row.get("vulnerabilityName") or identifier
-            url = f"https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve={identifier}"
+            url = f"{KEV_CATALOG}?field_cve={identifier}"
             entry = _entry(
                 source, identifier, title, url, _parse_time(row["dateAdded"]),
                 source_preference=3, active=True, kev=True,
                 impact=bool(IMPACT.search(title)),
                 watched=_is_watched([row.get("product", "")], watched),
+                summary=_summary(row.get("shortDescription")),
+                products=_products([_product(row.get("vendorProject"), row.get("product"))]),
             )
             entries.append(entry)
         known.add(identifier)
@@ -284,18 +442,29 @@ def _cve_entry(
     score = 0
     active = False
     affected = []
+    ratings: list[Rating] = []
+    products = [
+        _product(item.get("vendor"), item.get("product") or item.get("packageName"))
+        for item in cna.get("affected", [])
+        if isinstance(item, dict)
+    ]
     for container in (cna, *containers.get("adp", [])):
         affected.extend(
             value
             for product in container.get("affected", [])
             for value in (product.get("product", ""), product.get("packageName", ""))
         )
-        adp_name = container.get("providerMetadata", {}).get("shortName", "")
+        provider = container.get("providerMetadata", {}).get("shortName", "")
+        if not isinstance(provider, str):
+            provider = ""
         for metric in container.get("metrics", []):
             for metric_name, value in metric.items():
                 if metric_name.startswith("cvss") and isinstance(value, dict):
-                    score = max(score, _number(value.get("baseScore")))
-            if adp_name.upper() == "CISA-ADP":
+                    base = _number(value.get("baseScore"))
+                    if base:
+                        ratings.append(Rating(_cvss_version(metric_name, value), provider, base,
+                                             _vector(value.get("vectorString"))))
+            if provider.upper() == "CISA-ADP":
                 other = metric.get("other", {})
                 if other.get("type") == "ssvc":
                     active |= any(
@@ -303,12 +472,54 @@ def _cve_entry(
                         for option in other.get("content", {}).get("options", [])
                         for value in (option.get("Exploitation"),)
                     )
+    version, publisher, score, vector = _strongest_rating(ratings)
     return _entry(
         source, identifier, identifier, _cve_url(identifier),
         _parse_time(meta.get("dateUpdated") or meta.get("datePublished") or fetched_at),
         source_preference=1, score=score, active=active, watched=_is_watched(affected, watched),
         impact=bool(IMPACT.search(cna.get("title") or "")),
+        summary=_description(cna.get("descriptions")) or _summary(cna.get("title")),
+        products=_products(products), cvss_version=version, cvss_source=publisher, cvss_vector=vector,
     )
+
+
+def _vector(value: object) -> str:
+    """The CVSS vector of an assessment, when it is a plausible vector string."""
+    return value if isinstance(value, str) and VECTOR.fullmatch(value) else ""
+
+
+def _cvss_version(metric_name: str, value: dict) -> str:
+    """Read the CVSS version of a metric from its vector, its version field or its key."""
+    for text in (value.get("vectorString"), value.get("version")):
+        if isinstance(text, str):
+            vector = CVSS_VECTOR.search(text)
+            if vector or re.fullmatch(r"\d+\.\d+", text):
+                return vector[1] if vector else text
+    key = CVSS_KEY.fullmatch(metric_name)
+    return f"{key[1]}.{key[2]}" if key else ""
+
+
+def _rated_priority(entries: list[Entry], score: int) -> tuple[int, ...]:
+    """Combine the entries' ranking, with the severity slots taken from the published rating."""
+    priority = list(map(max, zip(*(entry.priority for entry in entries))))
+    if score and len(priority) == 7:
+        priority[2], priority[5] = int(score >= 90), score
+    return tuple(priority)
+
+
+def _version_order(version: str) -> tuple[int, int]:
+    """Sort CVSS versions numerically; an unrecognised one ranks below the known versions."""
+    match = re.fullmatch(r"(\d+)\.(\d+)", version)
+    return (int(match[1]), int(match[2])) if match else (0, 0)
+
+
+def _strongest_rating(ratings: list[Rating]) -> Rating:
+    """The newest CVSS version among the ratings, then the highest base score within it.
+
+    Base scores of different CVSS versions are not on the same scale, so a record
+    rated under several versions yields one assessment rather than their maximum.
+    """
+    return max(ratings, key=lambda rating: (_version_order(rating[0]), rating[2])) if ratings else Rating("", "", 0)
 
 
 def _bulk_records(client: HttpClient, pending: dict) -> dict[str, dict]:
@@ -406,6 +617,14 @@ def _next_ghsa_page(response, source: Source) -> str | None:
     return match.group(1)
 
 
+def _ghsa_overview(row: dict) -> object:
+    """Read the summary section of a reviewed advisory's Markdown description."""
+    overview = re.search(
+        r"(?is)#{1,6}\s*summary\s*:?\s*(.+?)(?=\n\s*#{1,6}\s|\Z)", row.get("description") or ""
+    )
+    return overview[1] if overview else None
+
+
 def _ghsa_entry(source: Source, row: dict, since: datetime, watched: set[str]) -> Entry | None:
     if row.get("withdrawn_at"):
         return None
@@ -416,18 +635,39 @@ def _ghsa_entry(source: Source, row: dict, since: datetime, watched: set[str]) -
     modified = _parse_time(row.get("updated_at") or row["published_at"])
     if modified < since:
         return None
-    cvss = (row.get("cvss_severities") or {}).values()
-    score = max(
-        _number((row.get("cvss") or {}).get("score")),
-        max((_number((severity or {}).get("score")) for severity in cvss), default=0),
-    )
-    affected = [(item.get("package") or {}).get("name", "") for item in row.get("vulnerabilities", [])]
+    cvss_version, _, score, vector = _strongest_rating(_ghsa_ratings(row))
+    packages = [
+        item.get("package") or {} for item in row.get("vulnerabilities", []) if isinstance(item, dict)
+    ]
+    affected = [package.get("name", "") for package in packages]
     title = row.get("summary") or identifier
     return _entry(
         source, identifier, title, f"https://github.com/advisories/{ghsa}", modified,
         source_preference=2, score=score, watched=_is_watched(affected, watched),
-        impact=bool(IMPACT.search(title)), ghsa=ghsa,
+        impact=bool(IMPACT.search(title)), ghsa=ghsa, summary=_summary(_ghsa_overview(row)),
+        products=_products([
+            f"{package['name']} ({package['ecosystem']})" if package.get("ecosystem") else package["name"]
+            for package in packages if isinstance(package.get("name"), str)
+        ]),
+        cvss_version=cvss_version, cvss_source=ADVISORY_SOURCE, cvss_vector=vector,
     )
+
+
+def _ghsa_ratings(row: dict) -> list[Rating]:
+    """Rate an advisory once per CVSS version that GitHub published a base score for."""
+    severities = row.get("cvss_severities")
+    published = [(None, row.get("cvss"))]
+    if isinstance(severities, dict):
+        published.extend(severities.items())
+    ratings = []
+    for key, value in published:
+        if not isinstance(value, dict) or not (score := _number(value.get("score"))):
+            continue
+        vector = CVSS_VECTOR.search(value.get("vector_string") or "")
+        major = {"cvss_v4": "4", "cvss_v3": "3"}.get(key or "", "")
+        ratings.append(Rating(vector[1] if vector else major, ADVISORY_SOURCE, score,
+                               _vector(value.get("vector_string"))))
+    return ratings
 
 
 def _collect_ghsa(

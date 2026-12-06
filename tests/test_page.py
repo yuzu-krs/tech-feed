@@ -1,0 +1,218 @@
+"""The published feed and page: what readers receive and what upstream text cannot do."""
+
+import base64
+import hashlib
+import re
+from datetime import date, datetime
+from html.parser import HTMLParser
+from xml.etree import ElementTree
+
+import feedparser
+
+from src.models import UTC, Digest, Entry
+from src.publishers import page, rss
+
+NOW = datetime(2026, 12, 6, 0, 0, tzinfo=UTC)
+FEED_URL = "https://example.com/feed.xml"
+PAGE_URL = "https://example.com/"
+RECORD = "https://www.cve.org/CVERecord?id=CVE-2026-0001"
+TAGS = {"a", "body", "button", "code", "details", "div", "footer", "h1", "h2", "head", "header", "html",
+        "input", "li", "link", "main", "meta", "nav", "ol", "p", "script", "section", "span", "style", "summary",
+        "title", "ul"}
+ATTRIBUTES = {"aria-hidden", "aria-label", "aria-labelledby", "aria-live", "charset", "class", "content",
+              "data-copy",
+              "href", "http-equiv", "id", "lang", "name", "open", "readonly", "rel", "role", "title", "type",
+              "value"}
+VOID = {"input", "link", "meta"}
+HOSTILE = '<script>alert(1)</script><img src=x onerror="alert(2)">&"\''
+RAW_MARKUP = ("<script>alert", 'onerror="', 'onmouseover="', "<b>", "javascript:")
+
+
+class Document(HTMLParser):
+    """Collect every tag of an HTML document and check that the elements nest properly."""
+
+    def __init__(self, raw: bytes):
+        super().__init__(convert_charrefs=False)
+        self.tags, self.stack, self.errors = [], [], []
+        self.feed(raw.decode("utf-8"))
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag, dict(attrs)))
+        if tag not in VOID:
+            self.stack.append(tag)
+
+    def handle_endtag(self, tag):
+        if not self.stack or self.stack.pop() != tag:
+            self.errors.append(f"unexpected </{tag}>")
+
+
+def _vulnerability(**changes) -> Entry:
+    fields = dict(
+        category="security", source="cve_list_v5", title="CVE-2026-0001", url=RECORD,
+        key="security:CVE-2026-0001", published_at=NOW, summary="RCE <in> the & gateway",
+        products=("Example Gateway",), cvss=98, cvss_version="3.1", cvss_source="Example CNA",
+        cvss_vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    )
+    return Entry(**(fields | changes))
+
+
+def _digest(entries: tuple[Entry, ...], day=date(2026, 12, 6)) -> Digest:
+    return Digest(day, NOW, entries, {"cve_list_v5": "CVE", "cisa_kev": "CISA"})
+
+
+def test_security_items_state_products_score_and_overview():
+    bare = Entry("security", "cisa_kev", "Older record", "https://example.com/kev", "security:CVE-2026-0002", NOW)
+    html = ElementTree.fromstring(rss.render([_digest((_vulnerability(), bare))], FEED_URL)).findtext(
+        "./channel/item/description"
+    )
+    assert (
+        f'<a href="{RECORD}">CVE-2026-0001</a><br>Example Gateway｜CVSS 9.8 Critical（v3.1・Example CNA）'
+        " CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H<br>RCE &lt;in&gt; the &amp; gateway</li>" in html
+    )
+    assert (
+        '<a href="https://example.com/kev">Older record</a><br>'
+        '<a href="https://www.cve.org/CVERecord?id=CVE-2026-0002">CVE-2026-0002</a></li>' in html
+    )
+    assert '<a href="https://www.cve.org/">CVE List V5</a>' in html
+    assert '（<a href="https://www.cve.org/Legal/TermsOfUse">CVE Program Terms of Use</a>）' in html
+    assert '<a href="https://www.first.org/cvss/">CVSS</a>（FIRST.Org, Inc. が所有・許可を得て使用）' in html
+    assert "GitHub Advisory" not in html
+
+
+def test_feed_keeps_its_url_and_points_readers_at_the_page():
+    digests = [_digest((_vulnerability(),)), _digest((_vulnerability(),), date(2026, 12, 5))]
+    raw = rss.render(digests, FEED_URL)
+    assert b"<?xml-stylesheet" not in raw
+    channel = ElementTree.fromstring(raw).find("./channel")
+    self_link = channel.find("{http://www.w3.org/2005/Atom}link")
+    assert channel.findtext("link") == PAGE_URL
+    assert (self_link.get("href"), self_link.get("rel"), self_link.get("type")) == (
+        FEED_URL, "self", "application/rss+xml"
+    )
+    first, last = channel.findall("item")
+    assert first.findtext("guid") == "urn:tech-feed:daily:2026-12-06"
+    assert (first.findtext("link"), last.findtext("link")) == (
+        f"{PAGE_URL}#2026-12-06", f"{PAGE_URL}#2026-12-05"
+    )
+
+    # A feed reader's parser sees a valid RSS 2.0 feed with the same items as before.
+    parsed = feedparser.parse(raw)
+    assert not parsed.bozo and parsed.version == "rss20"
+    assert parsed.feed.link == PAGE_URL
+    assert [item.id for item in parsed.entries] == [
+        "urn:tech-feed:daily:2026-12-06", "urn:tech-feed:daily:2026-12-05"
+    ]
+    assert parsed.entries[0].link == f"{PAGE_URL}#2026-12-06"
+    assert "CVSS 9.8 Critical" in parsed.entries[0].summary
+
+
+def test_page_opens_the_latest_issue_and_collapses_earlier_ones():
+    digests = [_digest((_vulnerability(),), date(2026, 12, 7)), _digest((_vulnerability(),))]
+    raw = page.render(digests, FEED_URL)
+    assert raw == page.render(digests, FEED_URL)
+    html = raw.decode("utf-8")
+    assert html.startswith("<!doctype html>\n") and html.rstrip().endswith("</html>")
+    assert "<title>tech-feed｜朝のテックニュース</title>" in html
+    assert '<details class="issue" id="2026-12-07" open><summary>' in html
+    assert '<details class="issue" id="2026-12-06"><summary>' in html
+    assert '<li><a href="#2026-12-07">12/07</a></li><li><a href="#2026-12-06">12/06</a></li>' in html
+    assert (
+        '<input class="url" id="feed-url" type="text" readonly aria-label="RSS購読用URL" '
+        f'value="{FEED_URL}">' in html
+    )
+    assert (
+        f'<button class="button" type="button" data-copy="{FEED_URL}" aria-live="polite">URLをコピー</button>'
+        in html
+    )
+    assert f'<link rel="alternate" type="application/rss+xml" title="tech-feed" href="{FEED_URL}">' in html
+    assert '<meta charset="utf-8">' in html and '<html lang="ja">' in html
+    document = Document(raw)
+    assert document.errors == [] and document.stack == []
+
+
+def test_page_marks_severity_kev_and_primary_records():
+    advisory = _vulnerability(source="github_advisory", aliases=("security:GHSA-23hp-3jrh-7fpw",),
+                              cvss_source="GitHub Advisory Database")
+    known = _vulnerability(
+        key="security:CVE-2026-0002", title="CISA title", url="https://example.com/kev", cvss=100,
+        cvss_version="4.0", cvss_source="CISA-ADP", cvss_vector="CVSS:4.0/AV:N/AC:L",
+        aliases=("security:CVE-2026-0002:kev",),
+    )
+    legacy = _vulnerability(key="security:CVE-2026-0003", cvss=75, cvss_version="2.0",
+                            cvss_vector="AV:N/AC:L/Au:N/C:C/I:C/A:C")
+    html = page.render([_digest((advisory, known, legacy))], FEED_URL).decode("utf-8")
+    assert '<span class="badge sev-critical">CVSS 9.8 Critical</span>' in html
+    assert '<span class="badge sev-critical">CVSS 10.0 Critical</span>' in html
+    assert '<span class="badge sev-high">CVSS 7.5 High</span>' in html  # CVSS v2 has no Critical
+    assert (
+        '<a class="badge kev" href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog'
+        '?field_cve=CVE-2026-0002" rel="noopener noreferrer">CISA KEV 登録済み</a>' in html
+    )
+    assert (
+        '<a href="https://github.com/advisories/GHSA-23hp-3jrh-7fpw" rel="noopener noreferrer">'
+        "GitHub Advisory</a>" in html
+    )
+    assert (
+        '<a href="https://www.cve.org/CVERecord?id=CVE-2026-0002" rel="noopener noreferrer">'
+        "CVE-2026-0002</a>" in html
+    )
+    assert "<code class=\"vector\">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H</code>" in html
+    assert '<span class="rating">CVSS v3.1・GitHub Advisory Database</span>' in html
+    assert '<span class="products">Example Gateway</span>' in html
+    assert '（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0・一部抜粋</a>）' in html
+
+
+def test_page_omits_what_the_sources_did_not_provide():
+    plain = _vulnerability(summary="", products=(), cvss=0, cvss_version="", cvss_source="", cvss_vector="")
+    unrated = _vulnerability(
+        key="security:CVE-2026-0002", url="https://www.cve.org/CVERecord?id=CVE-2026-0002", summary="",
+        cvss=82, cvss_version="", cvss_source="", cvss_vector="",
+    )
+    raw = page.render([_digest((plain, unrated))], FEED_URL)
+    html = raw.decode("utf-8")
+    content = html[html.index("<body>"): html.index("<script>")]
+    assert f'<ul class="vulns"><li><a href="{RECORD}" rel="noopener noreferrer">CVE-2026-0001</a></li>' in html
+    assert '<span class="badge sev-high">CVSS 8.2 High</span>' in html
+    assert "CVSS v" not in content and "vector" not in content and "CISA KEV" not in content
+    assert "CVE Program Terms of Use" in content and "FIRST" in content
+    # One plain link for the day list, one for each vulnerability without details.
+    assert [attrs for tag, attrs in Document(raw).tags if tag == "li"] == [
+        {}, {}, {"class": "vuln"}
+    ]
+
+
+def test_upstream_text_cannot_inject_markup_or_scripts():
+    digest = Digest(NOW.date(), NOW, (
+        Entry("news", "zenn", HOSTILE, "https://zenn.dev/a/articles/1", "x:1", NOW),
+        Entry("news", "zenn", "bad url", 'javascript:alert("x")', "x:2", NOW),
+        _vulnerability(
+            title=HOSTILE, url='https://example.com/"onmouseover="alert(3)', products=(HOSTILE,),
+            summary=HOSTILE, cvss_source=HOSTILE, cvss_vector='"><script>alert(4)</script>',
+            cvss_version='3.1"><b>',
+        ),
+    ), {"cve_list_v5": "CVE"})
+    raw = page.render([digest], FEED_URL)
+    html = raw.decode("utf-8")
+    assert all(markup not in html for markup in RAW_MARKUP)
+    assert html.count("&lt;script&gt;alert(1)&lt;/script&gt;") == 5
+    assert 'href="https://example.com/&quot;onmouseover=&quot;alert(3)" rel="noopener noreferrer"' in html
+    document = Document(raw)
+    assert document.errors == [] and document.stack == []
+    assert {tag for tag, _ in document.tags} <= TAGS
+    assert all(name in ATTRIBUTES for _, attrs in document.tags for name in attrs)
+    assert [attrs for tag, attrs in document.tags if tag == "script"] == [{}]
+    assert html.count(page.SCRIPT) == 1 and html.count("<style>") == 1
+
+    # The policy admits only that script, identified by its hash, and nothing from another origin.
+    script_hash = base64.b64encode(hashlib.sha256(page.SCRIPT.encode()).digest()).decode()
+    policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]*)"', html)[1]
+    assert policy == (
+        "default-src 'none'; script-src 'sha256-" + script_hash
+        + "'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    )
+    assert "http" not in page.SCRIPT and "http" not in page.STYLE and "<" not in page.STYLE
+
+    description = ElementTree.fromstring(rss.render([digest], FEED_URL)).findtext("./channel/item/description")
+    assert all(markup not in description for markup in RAW_MARKUP)
+    assert description.count("&lt;script&gt;alert(1)&lt;/script&gt;") == 5

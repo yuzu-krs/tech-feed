@@ -1,11 +1,20 @@
 from copy import deepcopy
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from xml.etree import ElementTree
 
 from src import state
 from src.config import Config, load_config
 from src.http import HttpError
-from src.main import ROOT, _choose, _prune, deliver_discord, prepare_issue
+from src.main import (
+    PUBLISHED_FILES,
+    ROOT,
+    _choose,
+    _fingerprint,
+    _prune,
+    deliver_discord,
+    prepare_issue,
+)
 from src.models import UTC, Benchmark, Entry, RankedModel, Source
 from src.publishers import discord, rss
 
@@ -121,3 +130,17 @@ def test_without_discord_secret_records_skip():
     run["discord"]["2026-12-06"] = [{"status": "pending", "content": "a"}]
     assert deliver_discord(run, "", lambda: None)
     assert run["discord"]["2026-12-06"][0]["status"] == "skipped"
+
+
+def test_advisory_details_and_older_records_survive_storage():
+    detail = Entry("security", "cve_list_v5", "CVE-2026-0001", "https://example.com/cve", "security:CVE-2026-0001",
+                   NOW, summary="Overview", products=("Example Gateway", "Library"), cvss=98)
+    assert state.entry_from_record(state.entry_record(detail)) == detail
+    stored = state.entry_record(detail)
+    del stored["summary"], stored["products"], stored["cvss"]
+    assert state.entry_from_record(stored) == replace(detail, summary="", products=(), cvss=0)
+
+
+def test_publication_fingerprint_covers_the_feed_and_the_page():
+    assert PUBLISHED_FILES == ("feed.xml", "index.html")
+    assert _fingerprint([b"feed", b"page"]) == _fingerprint([b"feedpage"]) != _fingerprint([b"feed"])

@@ -1,8 +1,10 @@
 import re
 from collections.abc import Iterator
-from urllib.parse import urlsplit
+from dataclasses import dataclass
+from urllib.parse import urljoin, urlsplit
 
-from src.models import Digest, Entry
+from src.collectors.security import advisory
+from src.models import Advisory, Digest, Entry
 
 CATEGORIES = (
     ("news", "🤖 AI News"),
@@ -14,6 +16,8 @@ CATEGORIES = (
 ARENA_LEADERBOARD = "https://arena.ai/leaderboard/code/webdev"
 ARENA_DATASET = "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset"
 ADVISORY_DATASET = "https://github.com/github/advisory-database"
+FEED_TITLE = "tech-feed"
+FEED_DESCRIPTION = "朝のテックニュース"
 CC_BY = "https://creativecommons.org/licenses/by/4.0/"
 _UNSAFE_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
 _UNSAFE_URL = re.compile(r"[\x00-\x20\x7f\\\ud800-\udfff\ufffe\uffff]")
@@ -39,6 +43,75 @@ def safe_url(value: str) -> bool:
         )
     except ValueError:
         return False
+
+
+ADVISORY_LABEL = "GitHub Advisory"
+KEV_LABEL = "CISA KEV 登録済み"
+SEVERITY_LABELS = {"critical": "Critical", "high": "High", "medium": "Medium", "low": "Low"}
+
+
+def page_url(feed_url: str) -> str:
+    """The human-readable page published beside the feed."""
+    return urljoin(feed_url, "./")
+
+
+def severity(facts) -> str:
+    """The qualitative rating for the assessment's own CVSS version; v2 has no Critical."""
+    if not facts.cvss:
+        return ""
+    if facts.cvss >= 70:
+        return "critical" if facts.cvss >= 90 and facts.cvss_version != "2.0" else "high"
+    return "medium" if facts.cvss >= 40 else "low"
+
+
+def rating(facts) -> tuple[str, str]:
+    """The score with its label, and the version and provider it was published under."""
+    label = f"CVSS {facts.cvss / 10:.1f} {SEVERITY_LABELS[severity(facts)]}" if facts.cvss else ""
+    detail = "・".join(filter(None, (
+        f"v{facts.cvss_version}" if facts.cvss_version else "", clean_text(facts.cvss_source),
+    )))
+    return label, detail
+
+
+def references(entry: Entry, facts: Advisory) -> tuple[tuple[str, str, str], ...]:
+    """Kind, text and URL of the primary records behind a vulnerability, excluding its own link."""
+    return tuple(
+        (kind, text, url)
+        for kind, text, url in (
+            ("record", facts.identifier, facts.record),
+            ("advisory", ADVISORY_LABEL, facts.advisory_url),
+            ("kev", KEV_LABEL, facts.kev_url),
+        )
+        if text and url and url != entry.url and safe_url(url)
+    )
+
+
+@dataclass(frozen=True)
+class Fact:
+    """One statement about a vulnerability: plain text, or a link when url is set."""
+
+    kind: str
+    text: str
+    url: str = ""
+    detail: str = ""
+    vector: str = ""
+    level: str = ""
+
+
+def facts(entry: Entry) -> tuple[tuple[Fact, ...], str]:
+    """What the sources state about a vulnerability, and its overview.
+
+    A statement is present only when a source provided it. Nothing is inferred.
+    """
+    state = advisory(entry)
+    label, detail = rating(state)
+    stated = (
+        Fact("products", "、".join(clean_text(product) for product in state.products)) if state.products else None,
+        Fact("rating", label, detail=detail, vector=clean_text(state.cvss_vector),
+             level=severity(state)) if label else None,
+        *(Fact(kind, clean_text(text), url) for kind, text, url in references(entry, state)),
+    )
+    return tuple(fact for fact in stated if fact), clean_text(state.summary)
 
 
 def sections(digest: Digest) -> Iterator[tuple[str, str, tuple[Entry, ...]]]:

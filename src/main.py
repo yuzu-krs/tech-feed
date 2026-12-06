@@ -22,9 +22,10 @@ from src.config import Config, load_config
 from src.formatters.markdown import render_chunks
 from src.http import HttpClient, HttpError
 from src.models import UTC, Benchmark, Digest, Entry
-from src.publishers import discord, rss
+from src.publishers import discord, page, rss
 
 ROOT = Path(__file__).resolve().parents[1]
+PUBLISHED_FILES = ("feed.xml", "index.html")
 COLLECTORS = {"news": news.collect, "models": ai_models.collect, "releases": releases.collect}
 SOURCE_ERRORS = (HttpError, OSError, ValueError, KeyError, TypeError, ParseError)
 SECURITY_EVENT_SUFFIXES = (":kev", ":active", ":critical")
@@ -209,6 +210,14 @@ def _git(*args: str) -> None:
     subprocess.run(["git", *args], cwd=ROOT, check=True)
 
 
+def _fingerprint(chunks) -> str:
+    """Identify the published feed and page together: a deploy must follow a change to either."""
+    digest = hashlib.sha256()
+    for chunk in chunks:
+        digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _commit_state() -> None:
     _git("add", "--", "data/state.json")
     changes = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT, check=False)
@@ -234,18 +243,18 @@ def _prepare(args: argparse.Namespace) -> int:
     issue = prepare_issue(config, run_state, _http(config), now, refresh=args.dry_run)
     today = now.astimezone(ZoneInfo(config.settings["timezone"])).date()
     _prune(run_state, today, config.settings["retention_days"])
-    rendered = rss.render(
-        [storage.digest_from_record(value) for value in run_state["digests"].values()],
-        config.settings["feed_url"],
-    )
+    digests = [storage.digest_from_record(value) for value in run_state["digests"].values()]
+    rendered = rss.render(digests, config.settings["feed_url"])
+    html = page.render(digests, config.settings["feed_url"])
     if args.dry_run:
         if issue is not None:
             print("\n\n".join(render_chunks(issue)))
-        _log("dry_run", rss_bytes=len(rendered), items=len(run_state["digests"]))
+        _log("dry_run", rss_bytes=len(rendered), page_bytes=len(html), items=len(digests))
         return 0
     storage.write_if_changed(ROOT / "docs" / "feed.xml", rendered)
+    storage.write_if_changed(ROOT / "docs" / "index.html", html)
     storage.save(ROOT / "data" / "state.json", run_state)
-    feed_hash = hashlib.sha256(rendered).hexdigest()
+    feed_hash = _fingerprint((rendered, html))
     _workflow_output({
         "feed_hash": feed_hash,
         "deploy": str(feed_hash != run_state["rss"].get("deployed_sha256")).lower(),
@@ -311,7 +320,9 @@ def _finish(args: argparse.Namespace) -> int:
             _commit_state()
 
     if args.published_hash:
-        current_hash = hashlib.sha256((ROOT / "docs" / "feed.xml").read_bytes()).hexdigest()
+        current_hash = _fingerprint(
+            (ROOT / "docs" / name).read_bytes() for name in PUBLISHED_FILES
+        )
         if args.published_hash == current_hash:
             run_state["rss"]["deployed_sha256"] = current_hash
             run_state["rss"]["published_days"] = sorted(run_state["digests"])

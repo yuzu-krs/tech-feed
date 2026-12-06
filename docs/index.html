@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GMjpQRklab1HYrre0+d5lac/yhVR4/+zJuYW1SK1+48='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>tech-feed｜朝のテックニュース</title>
+<meta name="description" content="朝のテックニュース">
+<link rel="alternate" type="application/rss+xml" title="tech-feed" href="https://yuzu-krs.github.io/tech-feed/feed.xml">
+<style>:root {
+  color-scheme: light dark;
+  --bg: #f5f4f0;
+  --card: #ffffff;
+  --ink: #1d1d1b;
+  --muted: #5f5e58;
+  --line: #e2e0da;
+  --code-bg: #efeee9;
+  --accent: #2d5f51;
+  --accent-soft: #e4efeb;
+  --on-accent: #ffffff;
+  --focus: #1d4ed8;
+  --news: #1d4ed8;
+  --news-soft: #eaf0fe;
+  --models: #6d28d9;
+  --models-soft: #f1ebfd;
+  --benchmark: #0f766e;
+  --benchmark-soft: #e3f3f0;
+  --security: #b42318;
+  --security-soft: #fdecea;
+  --releases: #475467;
+  --releases-soft: #eef0f3;
+  --sev-critical: #b42318;
+  --sev-critical-bg: #fdecea;
+  --sev-high: #c2410c;
+  --sev-high-bg: #fff0e6;
+  --sev-medium: #8a5a00;
+  --sev-medium-bg: #fff6d9;
+  --sev-low: #175f8f;
+  --sev-low-bg: #e6f2fa;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131412;
+    --card: #1c1d1a;
+    --ink: #e8e6e1;
+    --muted: #a3a29b;
+    --line: #34352f;
+    --code-bg: #24251f;
+    --accent: #8fcdb8;
+    --accent-soft: #1f2e29;
+    --on-accent: #0f110f;
+    --focus: #8ab4ff;
+    --news: #8ab4ff;
+    --news-soft: #1a2436;
+    --models: #c4a5ff;
+    --models-soft: #251d3a;
+    --benchmark: #6fd8c9;
+    --benchmark-soft: #15302c;
+    --security: #ff9b91;
+    --security-soft: #3a1f1c;
+    --releases: #b8bfc9;
+    --releases-soft: #262a30;
+    --sev-critical: #ff9b91;
+    --sev-critical-bg: #3a1f1c;
+    --sev-high: #ffb98f;
+    --sev-high-bg: #3a2718;
+    --sev-medium: #ffd66b;
+    --sev-medium-bg: #352c12;
+    --sev-low: #8ecbff;
+    --sev-low-bg: #17293a;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.7;
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+}
+a { color: var(--accent); text-underline-offset: 0.15em; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wrap { max-width: 52rem; margin: 0 auto; padding: 0 1rem; }
+.masthead { padding: 2.5rem 0 1.75rem; border-bottom: 1px solid var(--line); }
+.eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.masthead h1 {
+  margin: 0.1rem 0;
+  font-size: clamp(2rem, 6vw, 2.8rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.tagline { margin: 0; font-size: 1.05rem; color: var(--muted); }
+.subscribe {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.subscribe-title { margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.subscribe-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.url {
+  flex: 1 1 15rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  font: 0.875rem/1.4 ui-monospace, Consolas, "SF Mono", Menlo, monospace;
+}
+.button {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.45rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.button.secondary { background: transparent; color: var(--accent); }
+.button:hover { filter: brightness(1.1); }
+.days { margin-top: 1rem; }
+.days h2 { margin: 0 0 0.5rem; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.days ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.days a {
+  display: block;
+  padding: 0.25rem 0.65rem;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+.days a:hover { color: var(--accent); border-color: var(--accent); }
+.issues { padding: 1.25rem 0 1.5rem; display: grid; gap: 0.9rem; }
+.issue { background: var(--card); border: 1px solid var(--line); border-radius: 0.8rem; }
+.issue summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 1rem;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  list-style: none;
+}
+.issue summary::-webkit-details-marker { display: none; }
+.issue-title { font-size: 1.05rem; font-weight: 700; }
+.issue-title::before { content: "▸"; display: inline-block; color: var(--muted); }
+.issue[open] .issue-title::before { transform: rotate(90deg); }
+.issue-title::before, .issue[open] .issue-title::before { transition: transform 0.15s; }
+.issue-meta { margin-left: auto; font-size: 0.85rem; color: var(--muted); }
+.issue-body { padding: 0.25rem 1.25rem 1.25rem; border-top: 1px solid var(--line); }
+.section { margin-top: 1.4rem; }
+.section:first-child { margin-top: 0.75rem; }
+.section h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+  margin: 0 0 0.6rem;
+  padding: 0.35rem 0.75rem;
+  background: var(--c-soft);
+  border-left: 4px solid var(--c);
+  border-radius: 0 0.4rem 0.4rem 0;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.section h2 .icon { margin-right: 0.3rem; }
+.section h2 .origin { margin-left: auto; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.cat-news { --c: var(--news); --c-soft: var(--news-soft); }
+.cat-models { --c: var(--models); --c-soft: var(--models-soft); }
+.cat-benchmark { --c: var(--benchmark); --c-soft: var(--benchmark-soft); }
+.cat-security { --c: var(--security); --c-soft: var(--security-soft); }
+.cat-releases { --c: var(--releases); --c-soft: var(--releases-soft); }
+.links { list-style: none; margin: 0; padding: 0; }
+.links li { padding: 0.45rem 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
+.links li:last-child { border-bottom: 0; }
+.ranking-title { margin: 0 0 0.25rem; font-weight: 600; }
+.ranking { list-style: none; margin: 0; padding: 0; counter-reset: rank; }
+.ranking li {
+  counter-increment: rank;
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--line);
+  overflow-wrap: anywhere;
+}
+.ranking li:last-child { border-bottom: 0; }
+.ranking li::before {
+  content: counter(rank);
+  flex: 0 0 2rem;
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.vulns { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.vulns > li:not(.vuln) { padding: 0.2rem 0.25rem; overflow-wrap: anywhere; }
+.vuln { padding: 0.75rem 0.9rem; background: var(--bg); border: 1px solid var(--line); border-radius: 0.6rem; }
+.vuln p { margin: 0; }
+.vuln-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+.vuln-title { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
+.vuln-title:hover { color: var(--accent); }
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.sev-critical { background: var(--sev-critical-bg); color: var(--sev-critical); }
+.sev-high { background: var(--sev-high-bg); color: var(--sev-high); }
+.sev-medium { background: var(--sev-medium-bg); color: var(--sev-medium); }
+.sev-low { background: var(--sev-low-bg); color: var(--sev-low); }
+.badge.kev { background: var(--ink); color: var(--card); }
+.vuln-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.vuln-meta > * { display: inline-block; max-width: 100%; }
+.vuln-meta > * + *::before { content: "・"; margin-right: 0.6rem; }
+.vuln-summary { margin-top: 0.35rem; font-size: 0.9rem; overflow-wrap: anywhere; }
+.vector {
+  padding: 0 0.3rem;
+  background: var(--code-bg);
+  border-radius: 0.25rem;
+  font: 0.75rem/1.5 ui-monospace, Consolas, "SF Mono", Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+.credit { margin: 0.7rem 0 0; font-size: 0.8rem; color: var(--muted); }
+.footer {
+  padding: 1.25rem 0 3rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.footer p { margin: 0.2rem 0; }
+@media (max-width: 40rem) {
+  .wrap { padding: 0 0.75rem; }
+  .masthead { padding-top: 1.75rem; }
+  .issue summary { padding: 0.9rem; }
+  .issue-body { padding: 0.25rem 0.9rem 1rem; }
+  .issue-meta { margin-left: 0; flex-basis: 100%; }
+  .vuln { padding: 0.65rem 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .issue-title::before, .issue[open] .issue-title::before { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="masthead">
+<p class="eyebrow">日次リンク集</p>
+<h1>tech-feed</h1>
+<p class="tagline">朝のテックニュース</p>
+<div class="subscribe" role="group" aria-labelledby="subscribe-title">
+<p class="subscribe-title" id="subscribe-title">RSS購読用URL</p>
+<div class="subscribe-row">
+<input class="url" id="feed-url" type="text" readonly aria-label="RSS購読用URL" value="https://yuzu-krs.github.io/tech-feed/feed.xml">
+<button class="button" type="button" data-copy="https://yuzu-krs.github.io/tech-feed/feed.xml" aria-live="polite">URLをコピー</button>
+<a class="button secondary" href="https://yuzu-krs.github.io/tech-feed/feed.xml" rel="alternate" type="application/rss+xml">RSSを開く</a>
+</div>
+</div>
+<nav class="days" aria-labelledby="days-title"><h2 id="days-title">配信日</h2><ol><li><a href="#2026-12-06">12/06</a></li></ol></nav>
+</header>
+<main class="issues"><details class="issue" id="2026-12-06" open><summary><span class="issue-title">☀️ 2026/12/06 朝のテックニュース</span><span class="issue-meta">日曜日・32件</span></summary><div class="issue-body"><section class="section cat-news" aria-labelledby="2026-12-06-news"><h2 id="2026-12-06-news"><span class="icon" aria-hidden="true">🤖</span><span class="name">AI News</span><span class="origin">GIGAZINE・Qiita・Zenn</span></h2><ul class="links"><li><a href="https://zenn.dev/aws_japan/articles/f150a96c913d8a" rel="noopener noreferrer">AWS Context をマネジメントコンソールでひと通り触ってみた</a></li><li><a href="https://zenn.dev/adopture/articles/11f5fde302aa4d" rel="noopener noreferrer">Gemini APIのsystem_inputでプロンプトキャッシュを維持したまま会話途中の指示・ツールを更新する</a></li><li><a href="https://zenn.dev/kiyoshisasano/articles/0967a9a1fc9109" rel="noopener noreferrer">OpenTelemetryの既定設定で、AIエージェントの失敗はどこまで見分けられるか</a></li><li><a href="https://gigazine.net/news/20261206-anything-frontend-art-direction/" rel="noopener noreferrer">無料でAIコーディングエージェント向けに配色・書体・余白・構図を題材から決める日本語のフロントエンドデザインスキル「Anything Frontend Art Direction」、247作品の調査データと単体HTMLの映画祭作例を収録</a></li><li><a href="https://qiita.com/Jcat-aki/items/1a206a276cef44a6e7d8" rel="noopener noreferrer">AI がテストの目安を緩めて通そうとした: 私と AI の部署で、AI のコードをレビューする7つの決まり</a></li><li><a href="https://qiita.com/tanakanekosuke/items/c77860ffcd9500e6ad39" rel="noopener noreferrer">【海外テック動向】20億の星データからAIメモリの「苦い教訓」、Minisign 2まで！注目の最新トピック3選</a></li><li><a href="https://qiita.com/masato_makino/items/6677cea985a0eb5ab745" rel="noopener noreferrer">プロンプトインジェクションを前提にしたClaude Codeの設定</a></li><li><a href="https://qiita.com/sayaka46/items/e2759047f02b24a3d65a" rel="noopener noreferrer">非エンジニアがDifyでAIチャットボットを作ってみた話</a></li><li><a href="https://qiita.com/tadokoro88/items/7a2922aca5383d6c56c5" rel="noopener noreferrer">AI のコードを全行レビューするのは赤旗法？Amazon の frontier team に学ぶ働き方【AWS re:Invent 2026】</a></li><li><a href="https://qiita.com/kitworks_lab/items/a964ab64032ec2eccff9" rel="noopener noreferrer">3大AIを42回実測：レビュー前提の1行で仕様通過率が44%に落ちた</a></li><li><a href="https://qiita.com/yo-okazawa/items/7db6b3809d35cd566bf0" rel="noopener noreferrer">AIエージェントに仕事を任せた時点で、マネジメントは始まっている〜その役割を考えてみよう〜</a></li><li><a href="https://qiita.com/819masa/items/2b17fb27ed0b2a951973" rel="noopener noreferrer">MedGemma 2×FHIR：医療AIで電子カルテ取得から胸部X線読影診断まで</a></li></ul></section><section class="section cat-benchmark" aria-labelledby="2026-12-06-benchmark"><h2 id="2026-12-06-benchmark"><span class="icon" aria-hidden="true">📊</span><span class="name">AI Benchmark Daily</span><span class="origin">LM Arena</span></h2><p class="ranking-title"><a href="https://arena.ai/leaderboard/code/webdev">WebDev総合ランキング（2026/12/04）</a></p><ol class="ranking"><li>Claude Opus 5.5 (Max)</li><li>Claude Fable 5.2 (xHigh)</li><li>Claude Sonnet 5.5 (xHigh)</li><li>GPT-6.2 Astra (Max)</li><li>GPT-6 Astra (Max)</li><li>Gemini 4 Carbon (High)</li><li>Gemini 4 Neon (xHigh)</li><li>GPT-6.2 Sol (Max)</li><li>Qwen4-Max (xHigh)</li><li>GPT-6.1 Sol (Max)</li></ol><p class="credit">出典 <a href="https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset">Arena Team, Arena Leaderboard Dataset</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>、WebDev総合1〜10位を抜粋）</p></section><section class="section cat-security" aria-labelledby="2026-12-06-security"><h2 id="2026-12-06-security"><span class="icon" aria-hidden="true">🔐</span><span class="name">Security News</span><span class="origin">CVE</span></h2><ul class="vulns"><li><a href="https://www.cve.org/CVERecord?id=CVE-2026-137330" rel="noopener noreferrer">CVE-2026-137330</a></li><li><a href="https://www.cve.org/CVERecord?id=CVE-2026-108183" rel="noopener noreferrer">CVE-2026-108183</a></li><li><a href="https://www.cve.org/CVERecord?id=CVE-2026-136071" rel="noopener noreferrer">CVE-2026-136071</a></li><li><a href="https://www.cve.org/CVERecord?id=CVE-2026-142685" rel="noopener noreferrer">CVE-2026-142685</a></li><li><a href="https://www.cve.org/CVERecord?id=CVE-2026-142640" rel="noopener noreferrer">CVE-2026-142640</a></li><li><a href="https://www.cve.org/CVERecord?id=CVE-2026-145650" rel="noopener noreferrer">CVE-2026-145650</a></li><li><a href="https://www.cve.org/CVERecord?id=CVE-2026-145672" rel="noopener noreferrer">CVE-2026-145672</a></li><li><a href="https://www.cve.org/CVERecord?id=CVE-2026-144994" rel="noopener noreferrer">CVE-2026-144994</a></li><li><a href="https://www.cve.org/CVERecord?id=CVE-2026-144990" rel="noopener noreferrer">CVE-2026-144990</a></li><li><a href="https://www.cve.org/CVERecord?id=CVE-2026-144988" rel="noopener noreferrer">CVE-2026-144988</a></li></ul><p class="credit">出典 <a href="https://www.cve.org/">CVE List V5</a>（<a href="https://www.cve.org/Legal/TermsOfUse">CVE Program Terms of Use</a>）</p></section></div></details></main>
+<footer class="footer">
+<p>tech-feedは毎朝配信する、広告なしの日次リンク集です。</p>
+<p>出典 <a href="https://www.cve.org/">CVE List V5</a></p>
+</footer>
+</div>
+<script>(function () {
+  "use strict";
+  function flash(button, message) {
+    clearTimeout(button.timer);
+    button.textContent = message;
+    button.timer = setTimeout(function () { button.textContent = button.dataset.label; }, 2000);
+  }
+  var feed = document.getElementById("feed-url");
+  var buttons = document.querySelectorAll("button[data-copy]");
+  for (var i = 0; i < buttons.length; i += 1) {
+    buttons[i].dataset.label = buttons[i].textContent;
+    buttons[i].addEventListener("click", function (event) {
+      var button = event.currentTarget;
+      var failed = function () { feed.select(); flash(button, "URLを選択しました"); };
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(button.dataset.copy).then(function () {
+          flash(button, "コピーしました");
+        }, failed);
+      } else {
+        failed();
+      }
+    });
+  }
+  if (feed) {
+    feed.addEventListener("focus", function (event) { event.currentTarget.select(); });
+  }
+  var target = location.hash && document.getElementById(location.hash.slice(1));
+  for (var node = target; node; node = node.parentNode) {
+    if (node.tagName === "DETAILS") { node.open = true; }
+  }
+})();
+</script>
+</body>
+</html>

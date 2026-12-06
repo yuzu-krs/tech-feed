@@ -1,40 +1,60 @@
 # 収集元と公開利用の条件
 
-確認日 **2026年12月6日（日本時間）**。tech-feedは元ページへ誘導する広告なしの日次リンク集です。記事の本文、画像、要約、翻訳は公開データや配信履歴に保存しません。取得経路と公開条件を情報源ごとに確認しました。
+確認日 **2026年12月6日（日本時間）**。各情報源の公式ページ、ライセンスファイル、利用規約の原文を読み、転載・加工・再配布・出典表記に関する条件を確認しました。原文を読めなかった条件や、条文として確認できない事項は [未確認事項](#未確認事項) に挙げており、許可されているものとして扱いません。
+
+tech-feedは元ページへ誘導する広告なしの日次リンク集です。記事の本文、画像、要約、翻訳は公開データや配信履歴に保存しません。Security Newsでは、勧告が公開する対象製品名、CVSS（基本値・バージョン・提供元・ベクトル）、CISA KEVへの登録の有無、概要の抜粋（最大280文字）をCVE番号と公式リンクとともに掲載します。情報源が提供していない項目は表示しません。
 
 ## AI News
 
-| 情報源 | 取得先と判断 |
-| --- | --- |
-| Zenn | 公式のAIトピック別RSSを日次で購読し、公開記事のタイトルと直接リンクを掲載します。第6条は投稿者の著作権を留保し、無断転載と二次配布を制限します。記事本文の表示を伴わないタイトル付きリンクの利用に範囲を絞り、複数トピックでの重複を除きます。 [公式RSS案内](https://zenn.dev/zenn/articles/zenn-feed-rss) [利用規約](https://zenn.dev/terms) [robots.txt](https://zenn.dev/robots.txt) |
-| Qiita | 公式APIの公開アプリ利用案内に従います。AIタグで公開記事を選び、タイトルと直接リンクを広告なしで掲載します。 [公式API v2](https://qiita.com/api/v2/docs#get-apiv2items) [API利用案内](https://help.qiita.com/ja/articles/qiita-api) [利用規約](https://qiita.com/terms) |
-| GIGAZINE | 公開RSSのAI分類のタイトルと直接リンクを使います。会員コミュニティの私用条件は会員サービスを対象とします。日次のRSS取得に絞り、同一実行中の取得間隔はrobots.txtの指示に合わせて100秒以上とします。 [公式RSS案内](https://gigazine.net/news/20180620-gigazine-rss-change/) [コミュニティ規約](https://gigazine.net/regist/tos) [robots.txt](https://gigazine.net/robots.txt) |
+| 情報源 | 利用条件 | tech-feedの利用 |
+| --- | --- | --- |
+| Zenn | 明示のライセンスはありません。利用規約第6条は「利用者または第三者は、利用者コンテンツについて、権利者の許可を得ることなく、無断で転載または二次配布等を行うことはできません。」と定め、記事の著作権を投稿者に留保します。公式案内はトピック別RSS（`https://zenn.dev/topics/トピック名/feed`）を公開していますが、RSSの利用条件は記載されていません。 [公式RSS案内](https://zenn.dev/zenn/articles/zenn-feed-rss) [利用規約](https://zenn.dev/terms) [robots.txt](https://zenn.dev/robots.txt) | 公式のAIトピック別RSSを日次で購読し、記事のタイトルと直接リンクのみを掲載します。本文は取得も保存もしません。複数トピックでの重複を除きます。 |
+| Qiita | 記事の著作権は各投稿者にあります。API利用案内は「Qiita APIでご用意している機能の範囲内でしたら、アプリ等を開発いただいて問題ございません。」「ただし、アプリ等に広告を設置して収益化されることに関しては Qiita利用規約 違反となります。」「スクレイピングはサーバーの負荷上昇への懸念があるため、Qiitaへのスクレイピングは許可しておりません。」としています。API v2の認証なしの上限は1時間あたり60リクエストです。 [API利用案内](https://help.qiita.com/ja/articles/qiita-api) [公式API v2](https://qiita.com/api/v2/docs#get-apiv2items) [利用規約](https://qiita.com/terms) | 公式API v2だけを使い、1日1回・少数のリクエストでAIタグの公開記事を取得します。タイトルと直接リンクを広告なしで掲載し、記事ページのHTMLは取得しません。 |
+| GIGAZINE | 明示のライセンスはありません。公式のRSS案内は配信URLを示すだけで利用条件の記載がなく、フィードは `<dc:rights>Copyright 2026</dc:rights>` を含みます。robots.txtは `Crawl-delay: 100` を指示します。コミュニティ利用規約は会員サービスを対象とします。 [公式RSS案内](https://gigazine.net/news/20180620-gigazine-rss-change/) [コミュニティ規約](https://gigazine.net/regist/tos) [robots.txt](https://gigazine.net/robots.txt) | 公開RSSのAI分類から、タイトルと直接リンクのみを取得します。同一実行中の取得間隔は100秒以上です。説明文は掲載しません。 |
 
 記事の見出しには個別に創作性があり得ます。判断にはタイトルの役割と配信方法を考慮し、AI News全体で1日最大12件、広告なし、元記事への直接リンクという範囲で運用します。 [文化庁の著作権解説](https://www.bunka.go.jp/seisaku/chosakuken/seidokaisetsu/chosakukensha_fumei/) [知財高裁の見出しに関する判決](https://www.courts.go.jp/assets/hanrei/hanrei-pdf-9350.pdf)
 
 ## New AI Models
 
-公開された公式モデル名、ID、日付、URLを識別します。
+公開された公式モデル名、ID、日付、URLを識別します。この節は今回の再確認の対象外です。
 
 | 情報源 | 取得先と判断 |
 | --- | --- |
 | OpenAI | 公式ニュースと製品リリースノートが公開するRSSをモデル検知に使います。製品利用規約の自動抽出制限を踏まえ、サービスへの接続は行いません。 [ニュースRSS](https://openai.com/news/rss.xml) [リリースノートRSS](https://openai.com/products/release-notes/rss.xml) [利用規約](https://openai.com/policies/terms-of-use/) |
 | Anthropic | Claude Platformが公開するリリースノートRSSから、モデル名と発表リンクを取得します。 [公式RSS](https://platform.claude.com/docs/en/release-notes/feed.xml) [Legal Center](https://www.anthropic.com/legal) |
 | Google DeepMind | 公式ブログRSSをモデル検知に使います。 [公式RSS](https://deepmind.google/blog/rss.xml) [Google利用規約](https://policies.google.com/terms) [robots.txt](https://deepmind.google/robots.txt) |
-| Z.ai | 公式モデル公開リリースノートRSSを使います。 [公式RSS](https://docs.z.ai/release-notes/new-released/rss.xml) [利用規約](https://chat.z.ai/legal-agreement/terms-of-service) |
+| Z.ai | 公式モデル公開リリースノートRSSを使います。 [公式RSS](https://docs.z.ai/release-notes/new-released/rss.xml) [利用規約](https://chat.z.ai/legal-agreement/terms-of-use) |
 | Mistral AI | 公式ニュースRSSから自社モデルの公開を検知します。 [公式RSS](https://mistral.ai/news/rss) [Legal Center](https://legal.mistral.ai/terms/) |
 | Hugging Face | 公開Hub APIをOpenAI、Google、DeepSeek、xAI、Z.ai、Qwen、Mistral、Meta、Hugging Faceの公式組織で絞り、公開モデルIDとURLを取得します。DeepSeek、xAI、Qwen、Metaの監視範囲はHubに公開されたモデルです。個々のモデルのライセンスは配布元で確認してください。 [Hub API](https://huggingface.co/docs/hub/api) [利用規約](https://huggingface.co/terms-of-service) |
 
 ## AI Benchmark Daily
 
-公式データセットの `webdev`、`latest`、`overall` を公開Dataset Viewer APIで取得します。Arena Teamの出典、CC BY 4.0、データ公開日、WebDev総合上位10件の抜粋である旨を表示します。 [Arena公式データセット案内](https://arena.ai/blog/arena-leaderboard-dataset) [Dataset Viewer API](https://huggingface.co/docs/dataset-viewer/filter) [公式データセット](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) [公式ランキング](https://arena.ai/leaderboard/code/webdev) [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+| 情報源 | 利用条件 | tech-feedの利用 |
+| --- | --- | --- |
+| Arena Leaderboard Dataset | データセットカードは `license: cc-by-4.0` と示します。CC BY 4.0は、作成者のクレジット、ライセンス表示へのリンク、加工した旨の表示を条件に再配布と商用利用を認めます。カードに取得頻度や商用利用の追加条件はありません。 [公式データセット](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) [公式データセット案内](https://arena.ai/blog/arena-leaderboard-dataset) [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 公式データセットの `webdev`、`latest`、`overall` を公開Dataset Viewer APIで毎日取得します。「Arena Team, Arena Leaderboard Dataset」「CC BY 4.0」「WebDev総合1〜10位を抜粋」とデータ公開日を表示します。 [Dataset Viewer API](https://huggingface.co/docs/dataset-viewer/filter) [公式ランキング](https://arena.ai/leaderboard/code/webdev) |
 
 ## Security News と Release News
 
-| 情報源 | 取得先と判断 |
-| --- | --- |
-| CISA KEV | CC0カタログの見出し、CVE番号、公式リンクを使います。 [CISA公開JSON](https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json) [公式ミラーとライセンス](https://github.com/cisagov/kev-data) |
-| CVE List V5 | 公式差分ログと公開レコードを重要度の判断に使い、標準識別子のCVE番号と公式レコードへのリンクを掲載します。 [公式差分とリリース](https://github.com/CVEProject/cvelistV5) [CVE利用条件](https://www.cve.org/Legal/TermsOfUse) |
-| GitHub Advisory Database | 公開・審査済みのAdvisoryを取得し、タイトルと公式リンクに出典とCC BY 4.0を添えます。 [公式API](https://docs.github.com/en/rest/security-advisories/global-advisories) [データライセンス](https://github.com/github/advisory-database/blob/main/LICENSE.md) |
-| GitHub Changelog | 公式RSSを購読し、公開タイトルと直接リンクを掲載します。 [公式Changelog](https://blog.github.com/changelog/) [利用規約](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) |
-| GitHub Releases | 公開リポジトリが案内する公式Atomから、リポジトリ名、リリース名、タグページへのリンクを取得します。追加する監視先は公開範囲とリポジトリのライセンスを確認します。 [公式Atomの例](https://github.com/astral-sh/ruff/releases.atom) [公開リポジトリの利用条件](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#8-public-repositories-and-lawful-access) |
+| 情報源 | 利用条件 | tech-feedの利用 |
+| --- | --- | --- |
+| CISA KEV | CC0 1.0（著作権放棄）です。LICENSEは「The KEV database is distributed under the Creative Commons 0 1.0 License. You may use this data in any legal manner」としたうえで、「Use of the information does not authorize you to use the CISA Logo or DHS Seal, nor should such use be interpreted as an endorsement by CISA or DHS.」としています。 [CISA公開JSON](https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json) [公式ミラーとライセンス](https://github.com/cisagov/kev-data) | 見出し、対象製品（提供元・製品名）、CISAの短い説明の抜粋、KEV登録の有無を使います。出典表記は義務ではありませんが、公式カタログへのリンクと「CISA KEV」の名称を掲載します。ロゴやシールは使いません。 |
+| CVE List V5 | CVE Program Terms of Useは「MITRE hereby grants you a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense, and distribute Common Vulnerabilities and Exposures (CVE™). Any copy you make for such purposes is authorized provided that you reproduce MITRE's copyright designation and this license in any such copy.」としています。 [CVE Program Terms of Use](https://www.cve.org/Legal/TermsOfUse) [公式差分とリリース](https://github.com/CVEProject/cvelistV5) | 公式差分ログと公開レコードから、CVE番号、CNAコンテナの対象製品、CVSS、説明の抜粋（日本語があれば日本語、なければ英語）を掲載します。各項目から公式レコードへリンクし、欄末に「CVE List V5（CVE Program Terms of Use）」へのリンクを置きます。 |
+| CVSS | FIRSTの仕様書は「FIRST does, however, require that any individual or entity using CVSS give proper attribution, where applicable, that CVSS is owned by FIRST and used by permission. Further, FIRST requires as a condition of use that any individual or entity which publishes CVSS data conforms to the guidelines described in this document and provides both the score and the vector string so others can understand how the score was derived.」としています。 [仕様書 v4.0](https://www.first.org/cvss/v4-0/specification-document) [FAQ](https://www.first.org/cvss/v4-0/faq) | 基本値にベクトル文字列を併記し、「CVSS（FIRST.Org, Inc. が所有・許可を得て使用）」を表示します。スコアは各CNA・ADPが付けた値をそのまま転載し、tech-feedは算出しません。 |
+| GitHub Advisory Database | CC BY 4.0です。GitHubの追加規約は「The attribution term may be fulfilled by linking to the GitHub Advisory Database at https://github.com/advisories or to individual GitHub Advisory Database records used」としています。 [データライセンス](https://github.com/github/advisory-database/blob/main/LICENSE.md) [GitHub追加規約（Advisory Database）](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#advisory-database) [公式API](https://docs.github.com/en/rest/security-advisories/global-advisories) | 公開・審査済みのAdvisoryから、タイトル、パッケージ名、CVSS、説明のSummary節の抜粋を使います。各項目からAdvisoryレコードへリンクし、「GitHub Advisory Database（CC BY 4.0・一部抜粋）」を表示します。CVE List V5やCISA KEVと統合した項目でも、Advisoryのデータを使う場合は出典を表示します。 |
+| GitHub Changelog | 公開タイトルと直接リンクを掲載します。この行は今回の再確認の対象外です。 [公式Changelog](https://blog.github.com/changelog/) [利用規約](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) | 公式RSSを日次で購読します。 |
+| GitHub Releases | 公開リポジトリが案内する公式Atomから、リポジトリ名、リリース名、タグページへのリンクを取得します。追加する監視先は公開範囲とリポジトリのライセンスを確認します。この行は今回の再確認の対象外です。 [公式Atomの例](https://github.com/astral-sh/ruff/releases.atom) [公開リポジトリの利用条件](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#8-public-repositories-and-lawful-access) | 監視対象リポジトリのAtomを日次で購読します。 |
+
+### CVSSの採用ルール
+
+CVSSの基本値はバージョンごとに尺度が異なるため、バージョンをまたいで比較しません。複数の評価がある場合は、最も新しいバージョンを採用し、その中で最も高い基本値と、それを公表した提供元（CNA・ADP名、GitHub Advisory Database）を表示します。危険度は採用した評価のバージョンに対応付けます（v2にはCriticalがありません）。
+
+## 未確認事項
+
+以下は条文として確認できていません。確認できるまで、許可されているものとして扱いません。
+
+- **CVE Program Terms of Useの読み取り元** — 公式ページはJavaScriptで描画され、本文を直接読めませんでした。上記の引用は公式サイトのリポジトリ（`CVEProject/cve-website` の `main` ブランチ）のページソースから読んだものです。公開中のページと同一かは確認していません。
+- **「MITRE's copyright designation」** — 利用条件は複製物にMITREの著作権表示とライセンスを再掲するよう求めますが、再掲すべき表示の原文は確認できていません。tech-feedは利用条件へのリンクを置く対応にとどまっています。
+- **Zenn・GIGAZINEのタイトル付きリンク** — タイトルとリンクの掲載を明示的に許諾する条文はありません。現状は、公式RSS・公式APIが購読向けに公開していること、本文を掲載しないこと、1日1回の取得に抑えることを根拠にしていますが、これは許諾ではありません。
+- **Arenaのサイト利用規約** — データセットのライセンス（CC BY 4.0）は確認できましたが、arena.aiのサイト利用規約はJavaScriptで描画され読めませんでした。
+- **CVSSの条件の所在** — `https://www.first.org/cvss/` のトップページにはライセンス条項がなく、上記の条件は仕様書 v4.0 とFAQに記載されています。
+- **再確認の対象外** — New AI Models、GitHub Changelog、GitHub Releasesの利用条件は今回読み直していません。記載は以前の確認時点の内容です。

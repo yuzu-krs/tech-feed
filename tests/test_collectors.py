@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from email.message import Message
 from email.utils import format_datetime
 
@@ -7,7 +7,7 @@ import pytest
 
 from src.collectors import ai_models, benchmark, news, security
 from src.http import Response
-from src.models import UTC, Source
+from src.models import UTC, Entry, Source
 
 NOW = datetime(2026, 12, 6, 0, 0, tzinfo=UTC)
 
@@ -157,3 +157,132 @@ def test_kev_baseline_and_new_customer_notification():
     subsequent = security.collect(source, Client(catalog), initial.state, NOW, {})
     assert len(subsequent.entries) == 1
     assert "security:CVE-2026-0002:kev" in subsequent.entries[0].aliases
+
+
+class Pages(Client):
+    """Return a payload per URL suffix and record each request."""
+
+    def __init__(self, pages):
+        super().__init__(None)
+        self.pages = pages
+
+    def get(self, url, *, params=None, **kwargs):
+        for suffix, data in self.pages.items():
+            if url.startswith(suffix):
+                self.data = data
+                return super().get(url, params=params, **kwargs)
+        raise AssertionError(f"unexpected request {url}")
+
+
+def _cve_record(identifier, **cna):
+    return {"cveMetadata": {"cveId": identifier, "state": "PUBLISHED", "dateUpdated": NOW.isoformat()},
+            "containers": {"cna": cna}}
+
+
+def test_cve_record_carries_products_overview_and_score():
+    source = Source("cve_list_v5", "CVE", "security", "cve", "https://example.com/delta.json")
+    record = _cve_record(
+        "CVE-2026-0001", title="Backup",
+        descriptions=[{"lang": "en", "value": "English overview."}, {"lang": "ja", "value": "日本語の概要。"}],
+        affected=[{"vendor": "Example", "product": "Gateway"}, {"vendor": "Example", "product": "Example Gateway"},
+                  {"vendor": "n/a", "product": "Library"}],
+        metrics=[{"cvssV3_1": {"baseScore": 9.8}}, {"cvssV2_0": {"baseScore": 7.5}}],
+    )
+    old, new = (NOW - timedelta(days=2)).isoformat(), NOW.isoformat()
+    client = Pages({
+        "https://example.com/delta.json": [
+            {"fetchTime": new, "new": [{"cveId": "CVE-2026-0001", "dateUpdated": new}], "updated": []},
+            {"fetchTime": old, "new": [], "updated": []},
+        ],
+        "https://raw.githubusercontent.com/": record,
+    })
+    entry, = security.collect(source, client, {}, NOW, {}).entries
+    assert (entry.title, entry.cvss, entry.summary) == ("CVE-2026-0001", 98, "日本語の概要。")
+    assert entry.products == ("Example Gateway", "Library")
+
+
+def test_advisory_overview_is_plain_bounded_text():
+    row = {
+        "ghsa_id": "GHSA-23hp-3jrh-7fpw", "cve_id": "CVE-2026-0002", "summary": "tar: Denial of service",
+        "severity": "high", "updated_at": NOW.isoformat(),
+        "cvss": {"score": 8.2, "vector_string": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:N"},
+        "description": "### Summary\n\nThe `guard` **fails** on [long input](https://example.com) "
+                       + "word " * 200 + "\n\n### Details\n\nNot part of the overview.",
+        "vulnerabilities": [{"package": {"ecosystem": "npm", "name": "tar"}}],
+    }
+    source = Source("github_advisory", "GitHub Advisory", "security", "ghsa", "https://api.github.com/advisories")
+    entry, = security.collect(source, Client([row]), {}, NOW, {}).entries
+    assert (entry.cvss, entry.products, entry.title) == (82, ("tar (npm)",), "tar: Denial of service")
+    assert (entry.cvss_version, entry.cvss_source) == ("3.1", "GitHub Advisory Database")
+    assert entry.cvss_vector == "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:N"
+    assert entry.summary.startswith("The guard fails on long input") and len(entry.summary) <= 280
+    assert entry.summary.endswith("…") and "Not part" not in entry.summary
+
+
+def test_merged_records_share_details_but_prefer_the_plain_overview():
+    plain = Entry("security", "cve_list_v5", "CVE-2026-0003", "https://example.com/cve", "security:CVE-2026-0003",
+                  NOW, summary="CNA overview.", products=("Example Gateway",), cvss=71, priority=(0, 0, 0, 0, 0, 71, 1))
+    advisory = Entry("security", "github_advisory", "Advisory title", "https://example.com/ghsa",
+                     "security:CVE-2026-0003", NOW, ("security:GHSA-23hp-3jrh-7fpw",),
+                     summary="Advisory overview.", products=("Gateway (pip)",), cvss=98, priority=(0, 0, 1, 0, 0, 98, 2))
+    merged, = security.merge([plain, advisory])
+    assert (merged.summary, merged.cvss) == ("CNA overview.", 98)
+    assert merged.products == ("Example Gateway", "Gateway (pip)")
+    assert security.carries_advisory(merged) and not security.carries_advisory(security.merge([plain])[0])
+
+
+def _cve_entry(record: dict) -> Entry:
+    source = Source("cve_list_v5", "CVE", "security", "cve", "https://example.com/delta.json")
+    moment = NOW.isoformat()
+    client = Pages({
+        "https://example.com/delta.json": [
+            {"fetchTime": moment, "new": [{"cveId": record["cveMetadata"]["cveId"], "dateUpdated": moment}],
+             "updated": []},
+            {"fetchTime": (NOW - timedelta(days=2)).isoformat(), "new": [], "updated": []},
+        ],
+        "https://raw.githubusercontent.com/": record,
+    })
+    entry, = security.collect(source, client, {}, NOW, {}).entries
+    return entry
+
+
+def test_one_cvss_version_is_published_and_its_provider_is_named():
+    record = _cve_record(
+        "CVE-2026-0004",
+        metrics=[{"cvssV3_1": {"baseScore": 9.8, "vectorString": "CVSS:3.1/AV:N/AC:L"}},
+                 {"cvssV2_0": {"baseScore": 10, "vectorString": "AV:N/AC:L/Au:N/C:C/I:C/A:C"}}],
+    )
+    record["containers"]["cna"]["providerMetadata"] = {"shortName": "Example CNA"}
+    record["containers"]["adp"] = [
+        {"providerMetadata": {"shortName": "Other-ADP"},
+         "metrics": [{"cvssV4_0": {"baseScore": 7.6, "vectorString": "CVSS:4.0/AV:N/AC:H"}}]},
+        {"providerMetadata": {"shortName": "CISA-ADP"},
+         "metrics": [{"cvssV4_0": {"baseScore": 8.1, "vectorString": "CVSS:4.0/AV:N/AC:L"}}]},
+    ]
+    entry = _cve_entry(record)
+    # The newest version wins over higher scores of older versions; the highest score of that
+    # version names the provider that published it.
+    assert (entry.cvss_version, entry.cvss, entry.cvss_source) == ("4.0", 81, "CISA-ADP")
+    assert entry.cvss_vector == "CVSS:4.0/AV:N/AC:L" and entry.priority[2] == 0
+
+    only_old = _cve_entry(_cve_record(
+        "CVE-2026-0005", metrics=[{"cvssV2_0": {"version": "2.0", "baseScore": 7.5}}],
+    ))
+    assert (only_old.cvss, only_old.cvss_version, only_old.cvss_source) == (75, "2.0", "")
+    assert security._vector("CVSS:3.1/AV:N<script>") == ""
+
+
+def test_merged_records_keep_one_cvss_version_for_display_and_ranking():
+    plain = Entry("security", "cve_list_v5", "CVE-2026-0006", "https://example.com/cve", "security:CVE-2026-0006",
+                  NOW, cvss=100, cvss_version="2.0", cvss_source="Example CNA", priority=(0, 0, 1, 0, 0, 100, 1))
+    advisory = Entry("security", "github_advisory", "Advisory title", "https://example.com/ghsa",
+                     "security:CVE-2026-0006", NOW, ("security:GHSA-23hp-3jrh-7fpw",), cvss=82, cvss_version="3.1",
+                     cvss_source="GitHub Advisory Database", priority=(0, 0, 0, 0, 0, 82, 2))
+    merged, = security.merge([plain, advisory])
+    assert (merged.cvss, merged.cvss_version, merged.cvss_source) == (82, "3.1", "GitHub Advisory Database")
+    # Ranking follows the published rating instead of the maximum across versions.
+    assert merged.priority == (0, 0, 0, 0, 0, 82, 2)
+    state = security.advisory(merged)
+    assert state.identifier == "CVE-2026-0006" and not state.kev
+    assert state.advisory_url == "https://github.com/advisories/GHSA-23hp-3jrh-7fpw"
+    assert state.record == "https://www.cve.org/CVERecord?id=CVE-2026-0006"

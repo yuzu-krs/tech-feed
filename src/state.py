@@ -57,6 +57,7 @@ def entry_from_record(value: dict) -> Entry:
         "published_at": datetime.fromisoformat(value["published_at"]),
         "aliases": tuple(value["aliases"]),
         "priority": tuple(value["priority"]),
+        "products": tuple(value.get("products", ())),
     }))
 
 

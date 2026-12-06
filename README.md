@@ -2,21 +2,23 @@
 
 毎朝7:00（日本時間）にテック情報をまとめる、広告なしの日次リンク集です。GitHub Pagesで公開するRSSを、個人のDiscordや会社のMicrosoft Teamsでも利用できます。
 
-**[RSSを購読する](https://yuzu-krs.github.io/tech-feed/feed.xml)**
+**[ニュース一覧を開く](https://yuzu-krs.github.io/tech-feed/)** · **[RSSを購読する](https://yuzu-krs.github.io/tech-feed/feed.xml)**
 
 | カテゴリ | 内容 | 最大件数 |
 | --- | --- | ---: |
 | 🤖 AI News | Zenn、Qiita、GIGAZINEのAI関連記事 | 12 |
 | 🆕 New AI Models | 公式のモデル公開、APIへの追加、モデル重みの公開 | 8 |
 | 📊 AI Benchmark Daily | Code Arena（WebDev）の総合1〜10位 | 10 |
-| 🔐 Security News | CISA KEV、CVE List V5、GitHub Advisory | 10 |
+| 🔐 Security News | CISA KEV、CVE List V5、GitHub Advisory（対象製品・CVSS・概要つき） | 10 |
 | 🚀 Release News | GitHub Changelog、監視対象のGitHub Releases | 8 |
 
-通常の記事はタイトルと元記事へのリンクを掲載します。WebDevは毎日取得し、順位、正式なモデル名、データ公開日と出典を掲載します。取得エラーや欠番がある日はWebDev欄を省略します。 [情報源の利用条件](SOURCES.md)
+通常の記事はタイトルと元記事へのリンクを掲載します。WebDevは毎日取得し、順位、正式なモデル名、データ公開日と出典を掲載します。取得エラーや欠番がある日はWebDev欄を省略します。Security Newsでは各項目に対象製品、CVSS（基本値・バージョン・提供元・ベクトル）、CISA KEVへの登録の有無、勧告の概要の抜粋（最大280文字）を添えます。CVSSはバージョンをまたいで比較せず、最も新しいバージョンの評価を採用します。概要は日本語があれば日本語、なければ英語です。情報源が提供していない項目は表示しません。 [情報源の利用条件](SOURCES.md)
+
+ブラウザで [公開ページ](https://yuzu-krs.github.io/tech-feed/) を開くと、購読用URL（コピーボタンつき）と日次号の一覧が表示されます。最新号は展開され、過去の号は日付ごとに折りたたまれます。危険度はCVSSに応じて色分けします。外部ライブラリやCDNは使わず、JavaScriptはコピーボタンだけです。ページはRSSと同じ日次号から生成する静的なHTMLです。
 
 ## 構成
 
-PythonがYAML設定を読み、情報源ごとの取得位置、モデルID、日次号、配信結果をGit上の [data/state.json](data/state.json) に保存します。Actionsが生成した [docs/feed.xml](docs/feed.xml) をGitHub Pagesで公開し、同じ日次号をDiscordにも送ります。
+PythonがYAML設定を読み、情報源ごとの取得位置、モデルID、日次号、配信結果をGit上の [data/state.json](data/state.json) に保存します。Actionsが生成した [docs/feed.xml](docs/feed.xml) と [docs/index.html](docs/index.html) をGitHub Pagesで公開し、同じ日次号をDiscordにも送ります。
 
 - 日次号は日本時間で1日1件です。RSSには直近30暦日分を保持し、同日再実行では確定した内容で未完了の配信を再開します。
 - モデルと既存KEVの初回取得は比較の起点です。AI News、通常の脆弱性情報、リリースの初回は直近24時間が対象です。上限で選外になった候補は当日限りです。
@@ -26,7 +28,7 @@ PythonがYAML設定を読み、情報源ごとの取得位置、モデルID、�
 
 1. **Settings → Pages** の **Source** に **GitHub Actions** を設定します。GitHub Freeでは公開リポジトリを使います。
 2. **Actions → tech-feed daily → Run workflow** で既定ブランチから初回実行します。
-3. **pages** ジョブが成功したら [公開RSS](https://yuzu-krs.github.io/tech-feed/feed.xml) を確認します。別リポジトリで使う場合は設定内の公開URLを更新します。
+3. **pages** ジョブが成功したら [公開ページ](https://yuzu-krs.github.io/tech-feed/) と [公開RSS](https://yuzu-krs.github.io/tech-feed/feed.xml) を確認します。別リポジトリで使う場合は設定内の公開URLを更新します。
 
 ワークフローは既定ブランチへ生成ファイルを保存します。ブランチ保護を導入する場合はその書き込みを許可してください。GitHubの混雑時は指定時刻より遅れて起動することがあります。 [GitHubのスケジュール仕様](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
@@ -70,6 +72,7 @@ python -m venv .venv
 
 - **一部の欄が空** — Actionsの `source_failed` と `source_incomplete` を確認します。他の情報源は処理を続けます。
 - **Pagesが更新されない** — Pagesの公開元、**pages** ジョブ、既定ブランチへの生成ファイルの保存を確認します。手動実行で確定済みのRSSの公開を再試行できます。
+- **ページが更新されない・真っ白** — `feed.xml` と `index.html` の両方がPagesで公開されているか確認します。ページ自身は外部スクリプトを読み込みません。ブラウザの開発者ツールにContent Security Policyのエラーが出る場合、ページの外から読み込まれるものがブロックされています。
 - **Teamsへの投稿が遅い** — RSSコネクタのポーリング間隔、Feed URL、PublishDate、フロー履歴を確認します。
 - **Discordに届かない** — シークレット、Webhookの投稿先、Actionsのログを確認します。成否不明の場合は上記の手動確認手順を使います。
 

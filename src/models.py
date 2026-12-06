@@ -27,6 +27,32 @@ class Entry:
     published_at: datetime
     aliases: tuple[str, ...] = ()
     priority: tuple[int, ...] = ()
+    # Advisory details for security entries: affected products, an upstream
+    # overview, and the CVSS base score multiplied by ten (0 when unknown).
+    summary: str = ""
+    products: tuple[str, ...] = ()
+    cvss: int = 0
+    # How that score was rated: the CVSS version, the provider that published it and its vector.
+    cvss_version: str = ""
+    cvss_source: str = ""
+    cvss_vector: str = ""
+
+
+@dataclass(frozen=True)
+class Advisory:
+    """What the sources state about a vulnerability; an empty field means "not provided"."""
+
+    products: tuple[str, ...] = ()
+    summary: str = ""
+    cvss: int = 0
+    cvss_version: str = ""
+    cvss_source: str = ""
+    cvss_vector: str = ""
+    kev: bool = False
+    identifier: str = ""
+    record: str = ""
+    kev_url: str = ""
+    advisory_url: str = ""
 
 
 @dataclass(frozen=True)

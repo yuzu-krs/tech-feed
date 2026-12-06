@@ -2,6 +2,7 @@ import json
 from datetime import date, datetime
 from email.message import Message
 from io import BytesIO
+from pathlib import Path
 from urllib.error import HTTPError
 from xml.etree import ElementTree
 
@@ -10,6 +11,8 @@ import pytest
 from src.formatters.markdown import message_length, render_chunks
 from src.models import UTC, Benchmark, Digest, Entry, RankedModel
 from src.publishers import discord, rss
+
+ROOT = Path(__file__).resolve().parents[1]
 
 NOW = datetime(2026, 12, 6, 0, 0, tzinfo=UTC)
 
