@@ -9,7 +9,8 @@ from src.http import HttpClient
 from src.models import Collection, Entry, Source
 
 PATTERNS = {
-    "openai": r"GPT[ -](?:OSS[ -]\d+B|\d+(?:\.\d+)*(?:[ -](?:Astra|Neon|Sol|Terra|Turbo|Mini|Nano|Pro|Preview|Codex|Instant|Thinking|Realtime|Image|Audio|Transcribe|Search))*)|"
+    "openai": r"GPT[ -](?:OSS[ -]\d+B|\d+(?:\.\d+)*(?:[ -](?:Astra|Neon|Sol|Terra|Luna|Rosalind Research|Turbo|Mini|Nano|Pro|Preview|Codex|Instant|Thinking|Realtime|Image|Audio|Transcribe|Search))*)|"
+    r"GPT[ -]Image[ -]\d+(?:\.\d+)*(?:[ -](?:Sunburst|Flare|Mini))?|"
     r"(?:OpenAI[ -])?o[1-9](?:[ -](?:mini|high|pro|preview))?|"
     r"(?:Sora|Whisper|DALL[· -]?E)[ -]\d+(?:\.\d+)*(?:[ -](?:Pro|Turbo))?|"
     r"gpt-(?:realtime|image|audio|transcribe|oss)(?:-[a-z0-9.]+)*",
@@ -36,6 +37,9 @@ DERIVATIVE = re.compile(
 NEXT_LINK = re.compile(r'<([^>]+)>\s*;\s*rel="?next"?')
 ZAI_LINK = re.compile(r"https://docs\.z\.ai/guides/(?:llm|vlm|image|audio)/([a-zA-Z0-9.-]+)")
 DASHES = str.maketrans({character: "-" for character in "‐‑‒–−"})
+GPT_FAMILY = re.compile(r"^(GPT[ -]\d+(?:\.\d+)*)[ -](?:Astra|Sol|Terra|Luna|Neon)$", re.I)
+GPT_SIBLING = re.compile(r"^(?:,?\s*and|,)\s+(Astra|Sol|Terra|Luna|Neon)\b", re.I)
+API_AVAILABILITY = re.compile(r"^in\b.{1,100}\b(?:the )?API\b", re.I)
 
 
 def _slug(value: str) -> str:
@@ -105,9 +109,14 @@ def _names(source: Source, item) -> list[str]:
         starts_model = not prefix and (
             not suffix or (candidate == title and suffix.startswith(":"))
             or re.match(AVAILABILITY, suffix, re.I)
+            or (source.options.get("api_platform_only") and API_AVAILABILITY.search(suffix))
         )
         if starts_launch or starts_model:
             names = [match.group() for match in matches]
+            family = GPT_FAMILY.fullmatch(first.group()) if provider == "openai" else None
+            sibling = GPT_SIBLING.match(suffix) if family else None
+            if sibling:
+                names.append(f"{family[1]} {sibling[1]}")
             return list(dict.fromkeys(names))
     return []
 

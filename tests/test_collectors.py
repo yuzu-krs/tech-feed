@@ -100,6 +100,15 @@ def test_hugging_face_exact_org_and_quantized_model_exclusion():
     assert initial.state["known_keys"] == ["model:qwen:qwen4-base"]
 
 
+def test_single_openai_announcement_can_identify_two_models():
+    source = Source("openai", "OpenAI", "models", "openai_models", "https://openai.com/news/rss.xml",
+                    {"provider": "openai"})
+    rows = _feed(("Introducing GPT‑6.2 Astra and Sol", "https://openai.com/index/gpt-6-2", ""))
+    names = ai_models.collect(source, Client(rows), {"initialized": True}, NOW).entries
+    assert {entry.title for entry in names} == {"GPT-6.2 Astra", "GPT-6.2 Sol"}
+    assert len({entry.url for entry in names}) == 1
+
+
 def _arena_payload():
     return {"partial": False, "num_rows_total": 10, "rows": [
         {"row": {"rank": rank, "model_name": f"Model {rank} (xHigh)", "category": "overall",
