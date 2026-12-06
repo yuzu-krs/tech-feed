@@ -1,1 +1,78 @@
 # tech-feed
+
+毎朝7:00（日本時間）にテック情報をまとめる、広告なしの日次リンク集です。GitHub Pagesで公開するRSSを、個人のDiscordや会社のMicrosoft Teamsでも利用できます。
+
+**[RSSを購読する](https://yuzu-krs.github.io/tech-feed/feed.xml)**
+
+| カテゴリ | 内容 | 最大件数 |
+| --- | --- | ---: |
+| 🤖 AI News | Zenn、Qiita、GIGAZINEのAI関連記事 | 12 |
+| 🆕 New AI Models | 公式のモデル公開、APIへの追加、モデル重みの公開 | 8 |
+| 📊 AI Benchmark Daily | Code Arena（WebDev）の総合1〜10位 | 10 |
+| 🔐 Security News | CISA KEV、CVE List V5、GitHub Advisory | 10 |
+| 🚀 Release News | GitHub Changelog、監視対象のGitHub Releases | 8 |
+
+通常の記事はタイトルと元記事へのリンクを掲載します。WebDevは毎日取得し、順位、正式なモデル名、データ公開日と出典を掲載します。取得エラーや欠番がある日はWebDev欄を省略します。 [情報源の利用条件](SOURCES.md)
+
+## 構成
+
+PythonがYAML設定を読み、情報源ごとの取得位置、モデルID、日次号、配信結果をGit上の [data/state.json](data/state.json) に保存します。Actionsが生成した [docs/feed.xml](docs/feed.xml) をGitHub Pagesで公開し、同じ日次号をDiscordにも送ります。
+
+- 日次号は日本時間で1日1件です。RSSには直近30暦日分を保持し、同日再実行では確定した内容で未完了の配信を再開します。
+- モデルと既存KEVの初回取得は比較の起点です。AI News、通常の脆弱性情報、リリースの初回は直近24時間が対象です。上限で選外になった候補は当日限りです。
+- 取得位置は情報源ごとに保存します。CVEの個別取得失敗は再取得用に残します。有限のRSS・Atomに残っていない記事は復元できません。
+
+## GitHub Actions と Pages
+
+1. **Settings → Pages** の **Source** に **GitHub Actions** を設定します。GitHub Freeでは公開リポジトリを使います。
+2. **Actions → tech-feed daily → Run workflow** で既定ブランチから初回実行します。
+3. **pages** ジョブが成功したら [公開RSS](https://yuzu-krs.github.io/tech-feed/feed.xml) を確認します。別リポジトリで使う場合は設定内の公開URLを更新します。
+
+ワークフローは既定ブランチへ生成ファイルを保存します。ブランチ保護を導入する場合はその書き込みを許可してください。GitHubの混雑時は指定時刻より遅れて起動することがあります。 [GitHubのスケジュール仕様](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+
+## Discord
+
+1. チャンネルの **連携サービス → ウェブフック** でIncoming Webhookを作成します。
+2. **Settings → Secrets and variables → Actions** に **DISCORD_WEBHOOK_URL** を登録します。
+3. 登録後に確定する日次号からDiscordにも配信します。
+
+投稿は2,000文字以内に分割し、リンクプレビューとメンションを抑制します。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
+
+## Microsoft Teams
+
+1. 会社のPower Automateで自動化したクラウドフローを作り、RSSの **フィード項目が公開されたとき / When a feed item is published** を選びます。公開RSSのURLを指定し、取得判定に **PublishDate** を選びます。
+2. Teamsの **チャットまたはチャネルでメッセージを投稿する / Post a message in a chat or channel** を追加し、投稿先を設定します。
+3. 投稿にRSSの **Feed title** と **Feed summary** を渡します。Feed summaryには元記事へのリンクを含むHTMLが入ります。
+4. 新しい日次号で実行履歴とTeams上のリンクを確認します。RSSトリガーの最短ポーリング間隔は30分です。接続情報は会社テナント内で管理します。 [RSSコネクタ](https://learn.microsoft.com/en-us/connectors/rss/) [Teamsでの投稿手順](https://learn.microsoft.com/en-us/power-automate/teams/send-a-message-in-teams)
+
+## ローカル実行
+
+Python 3.10以降が必要です。ActionsではPython 3.13を使います。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -X utf8 -m src.main --dry-run
+```
+
+ドライランは実データを取得してMarkdownとRSSを生成し、状態や配信先への書き込みを行いません。ローカルで生成ファイルを更新するには `python -m src.main prepare` を実行します。Actionsでは手動実行の **dry_run** を使えます。
+
+| 設定 | 操作 |
+| --- | --- |
+| 情報源とAIトピック | [config/sources.yml](config/sources.yml) を編集します。Zennトピックを追加する場合は固有IDと公式RSSを指定します。一時停止には `enabled: false` を指定します。 |
+| 監視製品とリポジトリ | [config/watchlist.yml](config/watchlist.yml) に製品・パッケージ名や、公開リポジトリの `owner/repo` を追加します。 |
+| 掲載上限、公開URL、HTTP設定 | [config/settings.yml](config/settings.yml) を編集します。WebDevは公式1〜10位を掲載します。 |
+| 配信時刻 | [.github/workflows/daily.yml](.github/workflows/daily.yml) のcronとタイムゾーンを編集します。 |
+
+## トラブルシューティング
+
+- **一部の欄が空** — Actionsの `source_failed` と `source_incomplete` を確認します。他の情報源は処理を続けます。
+- **Pagesが更新されない** — Pagesの公開元、**pages** ジョブ、既定ブランチへの生成ファイルの保存を確認します。手動実行で確定済みのRSSの公開を再試行できます。
+- **Teamsへの投稿が遅い** — RSSコネクタのポーリング間隔、Feed URL、PublishDate、フロー履歴を確認します。
+- **Discordに届かない** — シークレット、Webhookの投稿先、Actionsのログを確認します。成否不明の場合は上記の手動確認手順を使います。
+
+## ライセンス
+
+ソースコードは [MIT](LICENSE) です。記事タイトル、モデル名、外部データには各提供元の条件が適用されます。 [外部情報源の利用条件](SOURCES.md)

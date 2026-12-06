@@ -1,0 +1,123 @@
+from copy import deepcopy
+from datetime import date, datetime, timedelta
+from xml.etree import ElementTree
+
+from src import state
+from src.config import Config, load_config
+from src.http import HttpError
+from src.main import ROOT, _choose, _prune, deliver_discord, prepare_issue
+from src.models import UTC, Benchmark, Entry, RankedModel, Source
+from src.publishers import discord, rss
+
+NOW = datetime(2026, 12, 6, 0, 0, tzinfo=UTC)
+
+
+def _entry(index: int, category: str = "news", title: str = "記事", aliases=()) -> Entry:
+    return Entry(
+        category, "qiita", title, f"https://example.com/item/{index}",
+        f"item:{index}", NOW + timedelta(seconds=index), aliases,
+    )
+
+
+def test_news_scope_is_limited_to_three_publishers():
+    config = load_config(ROOT / "config")
+    news_sources = [value for value in config.sources if value.category == "news"]
+    assert {value.name for value in news_sources} == {"Zenn", "Qiita", "GIGAZINE"}
+    assert len([value for value in news_sources if value.kind == "zenn"]) == 8
+    assert config.settings["max_items"]["news"] == 12
+
+
+def test_model_precedence_and_limit_do_not_carry_over():
+    config = load_config(ROOT / "config")
+    run = state.new_state()
+    entries = [_entry(index) for index in range(1, 20)]
+    model = Entry(
+        "models", "openai_news_models", "GPT-5.2", "https://openai.com/index/gpt-5-2",
+        "model:openai:gpt-5-2", NOW,
+    )
+    release_coverage = _entry(21, title="GPT-5.2 が正式公開")
+    tutorial = _entry(20, title="GPT-5.2 の使い方")
+    candidates = {
+        "news": [*entries, entries[2], release_coverage, tutorial],
+        "models": [model],
+    }
+    chosen = _choose(config, run, candidates, set(), [], NOW)
+    assert model in chosen and tutorial in chosen and release_coverage not in chosen
+    assert len([value for value in chosen if value.category == "news"]) == 12
+    assert _choose(config, run, candidates, set(), [], NOW + timedelta(days=1)) == ()
+
+
+def test_security_event_can_renotify_but_is_not_repeated():
+    config = load_config(ROOT / "config")
+    run = state.new_state()
+    base = "security:CVE-2025-0001"
+    plain = Entry("security", "cve_list_v5", "CVE-2025-0001", "https://example.com/cve",
+                  base, NOW, priority=(0, 0, 0, 1, 0, 60, 1))
+    kev = Entry("security", "cisa_kev", "Official entry", "https://example.com/kev",
+                base, NOW, (f"{base}:kev", f"{base}:active"), (1, 1, 0, 1, 0, 60, 3))
+    assert _choose(config, run, {"security": [plain]}, set(), [], NOW) == (plain,)
+    result = _choose(config, run, {"security": [plain, kev]}, set(), [], NOW)
+    assert len(result) == 1 and result[0].source == "cisa_kev"
+    assert _choose(config, run, {"security": [kev]}, set(), [], NOW) == ()
+
+
+def test_benchmark_every_day_same_day_fixed_and_failure_omitted(monkeypatch):
+    config = load_config(ROOT / "config")
+    config = Config(
+        config.settings, {},
+        (Source("arena_webdev", "LM Arena", "benchmark", "arena_webdev", "https://example.com"),),
+    )
+    ranks = Benchmark(tuple(RankedModel(rank, f"Model {rank} (Max)") for rank in range(1, 11)),
+                      date(2026, 12, 4))
+    calls = []
+
+    def collect(*args):
+        calls.append(args)
+        if len(calls) == 3:
+            raise HttpError("HTTP 503", status=503)
+        return ranks
+
+    monkeypatch.setattr("src.main.benchmark.collect", collect)
+    run = state.new_state()
+    first = prepare_issue(config, run, object(), NOW)
+    assert prepare_issue(config, run, object(), NOW + timedelta(hours=1)) == first
+    second = prepare_issue(config, run, object(), NOW + timedelta(days=1))
+    assert first.benchmark == second.benchmark
+    assert prepare_issue(config, run, object(), NOW + timedelta(days=2)) is None
+    root = ElementTree.fromstring(rss.render([first, second], config.settings["feed_url"]))
+    assert len({item.findtext("guid") for item in root.findall("./channel/item")}) == 2
+    assert all("Model 10 (Max)" in item.findtext("description") for item in root.findall("./channel/item"))
+    _prune(run, date(2027, 1, 5), 30)
+    assert list(run["digests"]) == ["2026-12-07"]
+
+
+def test_discord_checkpoints_resume_without_duplicate(monkeypatch):
+    run = state.new_state()
+    run["discord"]["2026-12-06"] = [
+        {"status": "pending", "content": "a"}, {"status": "pending", "content": "b"},
+    ]
+    receipts = []
+    sent = []
+
+    def send(_, content):
+        sent.append(content)
+        assert receipts[-1]["discord"]["2026-12-06"][len(sent) - 1]["status"] == "inflight"
+        if content == "b":
+            raise discord.DiscordUncertain("lost reply")
+        return "42"
+
+    monkeypatch.setattr(discord, "send", send)
+    def persist():
+        receipts.append(deepcopy(run))
+
+    assert not deliver_discord(run, "configured", persist)
+    assert not deliver_discord(run, "configured", persist)
+    assert sent == ["a", "b"]
+    assert [part["status"] for part in run["discord"]["2026-12-06"]] == ["sent", "uncertain"]
+
+
+def test_without_discord_secret_records_skip():
+    run = state.new_state()
+    run["discord"]["2026-12-06"] = [{"status": "pending", "content": "a"}]
+    assert deliver_discord(run, "", lambda: None)
+    assert run["discord"]["2026-12-06"][0]["status"] == "skipped"

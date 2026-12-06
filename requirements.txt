@@ -1,0 +1,4 @@
+feedparser==6.0.14
+feedgen==1.0.0
+PyYAML>=6.0.2,<7
+tzdata>=2025.2; sys_platform == 'win32'

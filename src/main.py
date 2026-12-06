@@ -1,0 +1,344 @@
+"""Collect a daily issue, then record delivery and resume Discord messages."""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from collections.abc import Callable
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from urllib.parse import urlsplit
+from xml.etree.ElementTree import ParseError
+from zoneinfo import ZoneInfo
+
+from src import state as storage
+from src.collectors import ai_models, benchmark, news, releases, security
+from src.collectors.rss import canonical_url
+from src.config import Config, load_config
+from src.formatters.markdown import render_chunks
+from src.http import HttpClient, HttpError
+from src.models import UTC, Benchmark, Digest, Entry
+from src.publishers import discord, rss
+
+ROOT = Path(__file__).resolve().parents[1]
+COLLECTORS = {"news": news.collect, "models": ai_models.collect, "releases": releases.collect}
+SOURCE_ERRORS = (HttpError, OSError, ValueError, KeyError, TypeError, ParseError)
+SECURITY_EVENT_SUFFIXES = (":kev", ":active", ":critical")
+
+
+def _log(event: str, **fields: object) -> None:
+    print(json.dumps({"event": event, **fields}, ensure_ascii=True), file=sys.stderr, flush=True)
+
+
+def _http(config: Config) -> HttpClient:
+    settings = config.settings["http"]
+    intervals = {
+        urlsplit(source.url).hostname: source.options["min_interval_seconds"]
+        for source in config.sources if source.options.get("min_interval_seconds")
+    }
+    return HttpClient(
+        timeout=settings["timeout_seconds"],
+        attempts=settings["attempts"],
+        max_wait=settings["max_wait_seconds"],
+        github_token=os.environ.get("GH_TOKEN", ""),
+        min_intervals=intervals,
+    )
+
+
+def _collect(
+    config: Config, run_state: dict, client: HttpClient, now: datetime
+) -> tuple[dict[str, list[Entry]], Benchmark | None, set[str], list[Entry]]:
+    candidates = defaultdict(list)
+    ranking = None
+    baseline_models = set()
+    observed_models = []
+    for source in config.sources:
+        previous = run_state["sources"].get(source.id, {})
+        try:
+            if source.category == "benchmark":
+                ranking = benchmark.collect(source, client, now)
+                _log("source_ok", source=source.id, items=len(ranking.rows))
+                continue
+            if source.category == "security":
+                result = security.collect(source, client, previous, now, config.watchlist)
+            else:
+                result = COLLECTORS[source.category](source, client, previous, now)
+        except SOURCE_ERRORS as exc:
+            _log("source_failed", source=source.id, error=type(exc).__name__,
+                 status=getattr(exc, "status", None), reason=str(exc) if isinstance(exc, HttpError) else None)
+            continue
+
+        if result.complete:
+            result.state["last_success_at"] = now.isoformat()
+        run_state["sources"][source.id] = result.state
+        candidates[source.category].extend(result.entries)
+        if source.category == "models":
+            observed_models.extend(result.observed)
+            if previous.get("initialized") is not True and result.complete:
+                baseline_models.update(result.state["known_keys"])
+        _log("source_ok" if result.complete else "source_incomplete",
+             source=source.id, items=len(result.entries),
+             pending=len(result.state.get("pending_records", {})))
+    return candidates, ranking, baseline_models, observed_models
+
+
+def _keys(entry: Entry) -> set[str]:
+    keys = {entry.key, *entry.aliases}
+    if entry.category in {"news", "releases"}:
+        url = canonical_url(entry.url)
+        if url:
+            keys.add(f"url:{url}")
+    return keys
+
+
+def _eligible(entry: Entry, keys: set[str], seen: set[str]) -> bool:
+    if entry.category != "security":
+        return not seen.intersection(keys)
+    events = {key for key in keys if key.endswith(SECURITY_EVENT_SUFFIXES)}
+    if not seen.intersection(keys - events):
+        return True
+    new_events = {key.rsplit(":", 1)[1] for key in events - seen}
+    known_events = {key.rsplit(":", 1)[1] for key in events & seen}
+    return bool(new_events - known_events)
+
+
+def _choose(
+    config: Config,
+    run_state: dict,
+    candidates: dict[str, list[Entry]],
+    baseline_models: set[str],
+    observed_models: list[Entry],
+    now: datetime,
+) -> tuple[Entry, ...]:
+    seen = set(run_state["seen"])
+    existing_models = [
+        storage.entry_from_record(value)
+        for value in run_state["model_announcements"]
+        if datetime.fromisoformat(value["published_at"]) >= now - timedelta(days=14)
+    ]
+    announcements = {
+        (entry.key, entry.url): entry
+        for entry in [*existing_models, *observed_models, *candidates.get("models", [])]
+    }
+    run_state["model_announcements"] = [
+        storage.entry_record(entry)
+        for entry in sorted(announcements.values(), key=lambda value: (value.key, value.url))
+        if entry.published_at >= now - timedelta(days=14)
+    ]
+    deduplication_models = list(announcements.values())
+    current_model_keys = set().union(*(_keys(entry) for entry in candidates.get("models", [])))
+    seen.update(baseline_models - current_model_keys)
+    selected = []
+    limits = config.settings["max_items"]
+    for category in ("models", "news", "security", "releases"):
+        entries = candidates.get(category, [])
+        if category == "security":
+            entries = security.merge(entries)
+        elif category == "models":
+            entries = sorted(entries, key=lambda entry: (entry.priority, entry.published_at), reverse=True)
+        else:
+            entries = sorted(entries, key=lambda entry: (entry.published_at, entry.key), reverse=True)
+        count = 0
+        for entry in entries:
+            keys = _keys(entry)
+            eligible = _eligible(entry, keys, seen)
+            seen.update(keys)
+            if not eligible:
+                continue
+            if category == "news" and news.references_model_release(entry, deduplication_models):
+                continue
+            if count < limits[category] and canonical_url(entry.url, keep_fragment=True):
+                selected.append(entry)
+                count += 1
+        _log("category_selected", category=category, candidates=len(entries), selected=count)
+    run_state["seen"] = sorted(seen)
+    return tuple(selected)
+
+
+def prepare_issue(
+    config: Config, run_state: dict, client: HttpClient, now: datetime, *, refresh: bool = False
+) -> Digest | None:
+    today = now.astimezone(ZoneInfo(config.settings["timezone"])).date()
+    day_key = today.isoformat()
+    existing = run_state["digests"].get(day_key)
+    if existing and not refresh:
+        _log("issue_already_prepared", day=day_key)
+        return storage.digest_from_record(existing)
+
+    candidates, ranking, baseline, observed = _collect(config, run_state, client, now)
+    if existing:
+        return storage.digest_from_record(existing)
+    entries = _choose(config, run_state, candidates, baseline, observed, now)
+    if not entries and ranking is None:
+        _log("no_daily_issue", day=day_key)
+        return None
+
+    last_published = run_state["rss"].get("last_issue_pubdate")
+    published = now.replace(microsecond=0)
+    if last_published:
+        published = max(published, datetime.fromisoformat(last_published) + timedelta(seconds=1))
+    issue = Digest(today, published, entries, {source.id: source.name for source in config.sources}, ranking)
+    run_state["digests"][day_key] = storage.digest_record(issue)
+    run_state["rss"]["last_issue_pubdate"] = published.isoformat()
+    run_state["discord"][day_key] = [
+        {"status": "pending", "content": content} for content in render_chunks(issue)
+    ]
+    _log("issue_prepared", day=day_key, articles=len(entries),
+         ranking=len(ranking.rows) if ranking else 0, discord_parts=len(run_state["discord"][day_key]))
+    return issue
+
+
+def _prune(run_state: dict, today: date, days: int) -> None:
+    oldest = (today - timedelta(days=days - 1)).isoformat()
+    run_state["digests"] = {
+        day: value for day, value in run_state["digests"].items() if day >= oldest
+    }
+    run_state["discord"] = {
+        day: value for day, value in run_state["discord"].items() if day >= oldest
+        or any(part["status"] in {"inflight", "uncertain"} for part in value)
+    }
+    receipts = run_state["rss"].get("published_days", [])
+    run_state["rss"]["published_days"] = [day for day in receipts if day >= oldest]
+
+
+def _git(*args: str) -> None:
+    subprocess.run(["git", *args], cwd=ROOT, check=True)
+
+
+def _commit_state() -> None:
+    _git("add", "--", "data/state.json")
+    changes = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT, check=False)
+    if changes.returncode == 1:
+        _git("commit", "-m", "Record tech-feed delivery status")
+        _git("push", "origin", f"HEAD:refs/heads/{os.environ['TECH_FEED_BRANCH']}")
+    elif changes.returncode:
+        changes.check_returncode()
+
+
+def _workflow_output(values: dict[str, str]) -> None:
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with Path(output).open("a", encoding="utf-8") as stream:
+            for key, value in values.items():
+                stream.write(f"{key}={value}\n")
+
+
+def _prepare(args: argparse.Namespace) -> int:
+    config = load_config(ROOT / "config")
+    run_state = storage.load(ROOT / "data" / "state.json")
+    now = datetime.now(UTC)
+    issue = prepare_issue(config, run_state, _http(config), now, refresh=args.dry_run)
+    today = now.astimezone(ZoneInfo(config.settings["timezone"])).date()
+    _prune(run_state, today, config.settings["retention_days"])
+    rendered = rss.render(
+        [storage.digest_from_record(value) for value in run_state["digests"].values()],
+        config.settings["feed_url"],
+    )
+    if args.dry_run:
+        if issue is not None:
+            print("\n\n".join(render_chunks(issue)))
+        _log("dry_run", rss_bytes=len(rendered), items=len(run_state["digests"]))
+        return 0
+    storage.write_if_changed(ROOT / "docs" / "feed.xml", rendered)
+    storage.save(ROOT / "data" / "state.json", run_state)
+    feed_hash = hashlib.sha256(rendered).hexdigest()
+    _workflow_output({
+        "feed_hash": feed_hash,
+        "deploy": str(feed_hash != run_state["rss"].get("deployed_sha256")).lower(),
+    })
+    return 0
+
+
+def _resolve_discord(run_state: dict, part_id: str, outcome: str) -> None:
+    day, _, part = part_id.partition(":")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or not re.fullmatch(r"[1-9]\d*", part):
+        raise ValueError("Discord part must be YYYY-MM-DD:N")
+    parts = run_state["discord"].get(day, [])
+    index = int(part) - 1
+    if index >= len(parts) or parts[index]["status"] not in {"inflight", "uncertain"}:
+        raise ValueError("Discord part is not awaiting confirmation")
+    parts[index]["status"] = "sent" if outcome == "sent" else "pending"
+    _log("discord_manually_resolved", day=day, part=index + 1, outcome=outcome)
+
+
+def deliver_discord(run_state: dict, webhook: str, persist: Callable[[], None]) -> bool:
+    healthy = True
+    for day, parts in sorted(run_state["discord"].items()):
+        for index, part in enumerate(parts, start=1):
+            status = part["status"]
+            if status in {"sent", "skipped"}:
+                continue
+            if status in {"inflight", "uncertain"}:
+                _log("discord_requires_confirmation", day=day, part=index)
+                healthy = False
+                break
+            if not webhook:
+                part["status"] = "skipped"
+                continue
+
+            part["status"] = "inflight"
+            persist()
+            try:
+                part["message_id"] = discord.send(webhook, part["content"])
+            except discord.DiscordRejected as exc:
+                part["status"] = "pending"
+                persist()
+                _log("discord_rejected", day=day, part=index, reason=str(exc))
+                return False
+            except discord.DiscordUncertain as exc:
+                part["status"] = "uncertain"
+                persist()
+                _log("discord_requires_confirmation", day=day, part=index, reason=str(exc))
+                healthy = False
+                break
+            part["status"] = "sent"
+            persist()
+            _log("discord_sent", day=day, part=index)
+    persist()
+    return healthy
+
+
+def _finish(args: argparse.Namespace) -> int:
+    path = ROOT / "data" / "state.json"
+    run_state = storage.load(path)
+
+    def persist() -> None:
+        if storage.save(path, run_state) and args.persist_git:
+            _commit_state()
+
+    if args.published_hash:
+        current_hash = hashlib.sha256((ROOT / "docs" / "feed.xml").read_bytes()).hexdigest()
+        if args.published_hash == current_hash:
+            run_state["rss"]["deployed_sha256"] = current_hash
+            run_state["rss"]["published_days"] = sorted(run_state["digests"])
+            persist()
+            _log("rss_published", days=len(run_state["digests"]))
+        else:
+            _log("rss_receipt_stale")
+    if args.discord_resolution != "none":
+        _resolve_discord(run_state, args.discord_part, args.discord_resolution)
+        persist()
+    webhook = os.environ.get("DISCORD_WEBHOOK_URL", "")
+    return 0 if deliver_discord(run_state, webhook, persist) else 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("operation", choices=("prepare", "finish"), nargs="?", default="prepare")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--persist-git", action="store_true")
+    parser.add_argument("--published-hash", default="")
+    parser.add_argument("--discord-resolution", choices=("none", "sent", "retry"), default="none")
+    parser.add_argument("--discord-part", default="")
+    args = parser.parse_args()
+    if args.operation == "finish" and args.dry_run:
+        parser.error("--dry-run is for preparation only")
+    return _prepare(args) if args.operation == "prepare" else _finish(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

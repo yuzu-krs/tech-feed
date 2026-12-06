@@ -1,0 +1,152 @@
+sources:
+  - {id: zenn_1, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/ai/feed"}
+  - {id: zenn_2, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E7%94%9F%E6%88%90ai/feed"}
+  - {id: zenn_3, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/llm/feed"}
+  - {id: zenn_4, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E6%A9%9F%E6%A2%B0%E5%AD%A6%E7%BF%92/feed"}
+  - {id: zenn_5, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E6%B7%B1%E5%B1%A4%E5%AD%A6%E7%BF%92/feed"}
+  - {id: zenn_6, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/ai%E3%82%A8%E3%83%BC%E3%82%B8%E3%82%A7%E3%83%B3%E3%83%88/feed"}
+  - {id: zenn_7, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/mlops/feed"}
+  - {id: zenn_8, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/chatgpt/feed"}
+  - id: qiita
+    name: Qiita
+    category: news
+    kind: qiita
+    url: https://qiita.com/api/v2/items
+    options:
+      tags: [AI, 生成AI, LLM, 機械学習, 深層学習, AIエージェント, MLOps, ChatGPT]
+  - id: gigazine
+    name: GIGAZINE
+    category: news
+    kind: gigazine
+    url: https://gigazine.net/news/rss_2.0/
+    options: {min_interval_seconds: 100}
+
+  - id: openai_news_models
+    name: OpenAI
+    category: models
+    kind: openai_models
+    url: https://openai.com/news/rss.xml
+    options: {provider: openai}
+  - id: openai_api_models
+    name: OpenAI
+    category: models
+    kind: openai_models
+    url: https://openai.com/products/release-notes/rss.xml
+    options: {provider: openai, api_platform_only: true}
+  - id: anthropic_models
+    name: Anthropic
+    category: models
+    kind: anthropic_models
+    url: https://platform.claude.com/docs/en/release-notes/feed.xml
+    options: {provider: anthropic}
+  - id: deepmind_models
+    name: Google
+    category: models
+    kind: deepmind_models
+    url: https://deepmind.google/blog/rss.xml
+    options: {provider: google}
+  - id: zai_models
+    name: Z.ai
+    category: models
+    kind: zai_models
+    url: https://docs.z.ai/release-notes/new-released/rss.xml
+    options: {provider: zai}
+  - id: mistral_models
+    name: Mistral
+    category: models
+    kind: mistral_models
+    url: https://mistral.ai/news/rss
+    options: {provider: mistral}
+  - id: hf_openai
+    name: "OpenAI"
+    category: models
+    kind: hf_models
+    url: https://huggingface.co/api/models
+    options: {provider: openai, author: openai}
+  - id: hf_google
+    name: "Google"
+    category: models
+    kind: hf_models
+    url: https://huggingface.co/api/models
+    options: {provider: google, author: google}
+  - id: hf_deepseek-ai
+    name: "DeepSeek"
+    category: models
+    kind: hf_models
+    url: https://huggingface.co/api/models
+    options: {provider: deepseek, author: deepseek-ai}
+  - id: hf_xai-org
+    name: "xAI"
+    category: models
+    kind: hf_models
+    url: https://huggingface.co/api/models
+    options: {provider: xai, author: xai-org}
+  - id: hf_zai-org
+    name: "Z.ai"
+    category: models
+    kind: hf_models
+    url: https://huggingface.co/api/models
+    options: {provider: zai, author: zai-org}
+  - id: hf_qwen
+    name: "Qwen"
+    category: models
+    kind: hf_models
+    url: https://huggingface.co/api/models
+    options: {provider: qwen, author: Qwen}
+  - id: hf_mistralai
+    name: "Mistral"
+    category: models
+    kind: hf_models
+    url: https://huggingface.co/api/models
+    options: {provider: mistral, author: mistralai}
+  - id: hf_meta-llama
+    name: "Meta"
+    category: models
+    kind: hf_models
+    url: https://huggingface.co/api/models
+    options: {provider: meta, author: meta-llama}
+  - id: hf_facebook
+    name: "Meta"
+    category: models
+    kind: hf_models
+    url: https://huggingface.co/api/models
+    options: {provider: meta, author: facebook}
+  - id: hf_huggingfacetb
+    name: "Hugging Face"
+    category: models
+    kind: hf_models
+    url: https://huggingface.co/api/models
+    options: {provider: huggingface, author: HuggingFaceTB}
+
+  - id: arena_webdev
+    name: LM Arena
+    category: benchmark
+    kind: arena_webdev
+    url: https://datasets-server.huggingface.co/filter
+    options: {config: webdev, split: latest, top_n: 10}
+  - id: cisa_kev
+    name: CISA
+    category: security
+    kind: cisa_kev
+    url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+    options:
+      fallback_url: https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json
+  - id: cve_list_v5
+    name: CVE
+    category: security
+    kind: cve
+    url: https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/deltaLog.json
+  - id: github_advisory
+    name: GitHub Advisory
+    category: security
+    kind: ghsa
+    url: https://api.github.com/advisories
+  - id: github_changelog
+    name: GitHub Changelog
+    category: releases
+    kind: rss
+    url: https://blog.github.com/changelog/feed/
+
+github_releases:
+  enabled: true
+  name: GitHub Releases

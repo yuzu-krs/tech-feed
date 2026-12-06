@@ -1,0 +1,28 @@
+security_products:
+  NGINX: [nginx, nginx ingress controller, ingress-nginx, f5 nginx plus]
+  Apache: [apache, apache http server, http server, httpd, apache tomcat, tomcat]
+  OpenSSH: [openssh, openssh-server, openssh-client]
+  OpenSSL: [openssl, libssl, libcrypto]
+  Linux Kernel: [linux kernel, kernel, linux:linux_kernel, linux_kernel]
+  Windows: [microsoft windows, windows, windows server]
+  Java: [java, openjdk, jdk, java se, oracle java se]
+  Spring Boot: [spring boot, spring-boot, "org.springframework.boot:*"]
+  Node.js: [node.js, nodejs, node]
+  Python: [python, cpython, python software foundation python]
+  .NET: [.net, dotnet, asp.net, asp.net core, microsoft.netcore.app, microsoft.aspnetcore.app]
+  React: [react, react-dom, react-server-dom-webpack, react-server-dom-parcel, react-server-dom-turbopack]
+  Next.js: [next.js, nextjs, next]
+  Docker: [docker, docker engine, docker desktop, moby, docker cli, docker-ce]
+  Kubernetes: [kubernetes, kubelet, kubeadm, kube-apiserver, "k8s.io/*"]
+  Proxmox: [proxmox, proxmox ve, proxmox virtual environment, pve]
+  PostgreSQL: [postgresql, postgres]
+  MySQL: [mysql, mysql server, oracle mysql]
+  Redis: [redis, redis server]
+
+github_repositories:
+  - python/cpython
+  - nodejs/node
+  - kubernetes/kubernetes
+  - astral-sh/ruff
+  - microsoft/vscode
+  - openssl/openssl

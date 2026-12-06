@@ -1,0 +1,146 @@
+name: tech-feed daily
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+      timezone: Asia/Tokyo
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "取得と出力の確認のみ"
+        type: boolean
+        default: false
+      discord_part:
+        description: "確認対象の分割メッセージ（YYYY-MM-DD:N）"
+        type: string
+        default: ""
+      discord_resolution:
+        description: "Discordで成否を確認した後に指定"
+        type: choice
+        default: none
+        options: [none, sent, retry]
+
+permissions: {}
+
+concurrency:
+  group: tech-feed-daily
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  prepare:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    outputs:
+      deploy: ${{ steps.collect.outputs.deploy }}
+      feed_hash: ${{ steps.collect.outputs.feed_hash }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: ${{ !inputs.dry_run }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m ruff check .
+      - run: python -m pytest -q
+      - id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+        run: |
+          if [[ "$DRY_RUN" == "true" ]]; then
+            python -m src.main --dry-run
+          else
+            python -m src.main prepare
+          fi
+      - name: Save daily issue and source state
+        if: inputs.dry_run != true
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- docs/feed.xml data/state.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Prepare tech-feed daily issue'
+            git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
+          fi
+
+  pages:
+    needs: prepare
+    if: needs.prepare.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      feed_hash: ${{ steps.receipt.outputs.feed_hash }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Check the prepared feed is current
+        env:
+          EXPECTED_HASH: ${{ needs.prepare.outputs.feed_hash }}
+        run: |
+          actual_hash=$(sha256sum docs/feed.xml | cut -d ' ' -f 1)
+          test "$actual_hash" = "$EXPECTED_HASH"
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - id: receipt
+        env:
+          DEPLOYED_HASH: ${{ needs.prepare.outputs.feed_hash }}
+        run: printf 'feed_hash=%s\n' "$DEPLOYED_HASH" >> "$GITHUB_OUTPUT"
+
+  finish:
+    needs: [prepare, pages]
+    if: always() && !cancelled() && needs.prepare.result == 'success' && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: Record Pages deployment and deliver Discord
+        env:
+          TECH_FEED_BRANCH: ${{ github.event.repository.default_branch }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DEPLOYED_HASH: ${{ needs.pages.outputs.feed_hash }}
+          DISCORD_RESOLUTION: ${{ inputs.discord_resolution }}
+          DISCORD_PART: ${{ inputs.discord_part }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python -m src.main finish --persist-git \
+            --published-hash "$DEPLOYED_HASH" \
+            --discord-resolution "${DISCORD_RESOLUTION:-none}" \
+            --discord-part "$DISCORD_PART"
