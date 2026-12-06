@@ -3,7 +3,7 @@
 import base64
 import hashlib
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from html.parser import HTMLParser
 from xml.etree import ElementTree
 
@@ -308,3 +308,25 @@ def test_an_issue_saved_with_a_single_ranking_still_opens():
     assert state.digest_from_record(saved).benchmark == Benchmark((
         Leaderboard("text", (RankedModel(1, "Model"),), date(2026, 11, 22)),
     ))
+
+
+def test_ai_news_lists_zenn_then_qiita_then_gigazine_newest_first():
+    news = tuple(
+        Entry("news", source, title, f"https://example.com/{index}", f"n:{index}", NOW + timedelta(seconds=age))
+        for index, (age, source, title) in enumerate((
+            (30, "gigazine", "GIGAZINEの新しい記事"), (20, "zenn_2", "Zennの新しい記事"),
+            (10, "qiita", "Qiitaの記事"), (0, "zenn_1", "Zennの古い記事"),
+        ))
+    )
+    digest = Digest(NOW.date(), NOW, news,
+                    {"zenn_1": "Zenn", "zenn_2": "Zenn", "qiita": "Qiita", "gigazine": "GIGAZINE"})
+    rendered = (
+        ElementTree.fromstring(rss.render([digest], FEED_URL)).findtext("./channel/item/description"),
+        page.render([digest], FEED_URL).decode("utf-8"),
+        "\n".join(render_chunks(digest)),
+    )
+    order = ("Zennの新しい記事", "Zennの古い記事", "Qiitaの記事", "GIGAZINEの新しい記事")
+    for output in rendered:
+        positions = [output.index(name) for name in order]
+        assert positions == sorted(positions), output[:300]
+        assert "Zenn・Qiita・GIGAZINE" in output  # the heading lists them in the same order

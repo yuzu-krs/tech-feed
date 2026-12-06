@@ -200,8 +200,21 @@ def sections(digest: Digest) -> Iterator[tuple[str, str, tuple[Entry, ...]]]:
         if not entries:
             continue
 
-        source_ids = {entry.source for entry in entries}
-        names = dict.fromkeys(
-            clean_text(digest.source_names.get(source, source)) for source in sorted(source_ids)
-        )
+        if category == "news":
+            # Zenn, Qiita, GIGAZINE; newest first within each publisher.
+            newest_first = sorted(entries, key=lambda entry: (entry.published_at, entry.key), reverse=True)
+            entries = tuple(sorted(newest_first, key=lambda entry: _publisher(digest, entry.source)[0]))
+            sources = sorted({entry.source for entry in entries}, key=lambda source: _publisher(digest, source))
+        else:
+            sources = sorted({entry.source for entry in entries})
+        names = dict.fromkeys(clean_text(digest.source_names.get(source, source)) for source in sources)
         yield category, f"{title}｜{'・'.join(names)}", entries
+
+
+PUBLISHERS = ("Zenn", "Qiita", "GIGAZINE")
+
+
+def _publisher(digest: Digest, source: str) -> tuple[int, str]:
+    """Where an AI News source is listed: Zenn, Qiita, GIGAZINE, then any other by name."""
+    name = digest.source_names.get(source, source)
+    return (PUBLISHERS.index(name) if name in PUBLISHERS else len(PUBLISHERS)), name
