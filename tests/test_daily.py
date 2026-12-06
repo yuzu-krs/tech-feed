@@ -14,8 +14,9 @@ from src.main import (
     _prune,
     deliver_discord,
     prepare_issue,
+    republish,
 )
-from src.models import UTC, Benchmark, Entry, Leaderboard, RankedModel, Source
+from src.models import UTC, Benchmark, Digest, Entry, Leaderboard, RankedModel, Source
 from src.publishers import discord, rss
 
 NOW = datetime(2026, 12, 6, 0, 0, tzinfo=UTC)
@@ -145,3 +146,15 @@ def test_advisory_details_and_older_records_survive_storage():
 def test_publication_fingerprint_covers_the_feed_and_the_page():
     assert PUBLISHED_FILES == ("feed.xml", "index.html")
     assert _fingerprint([b"feed", b"page"]) == _fingerprint([b"feedpage"]) != _fingerprint([b"feed"])
+
+
+def test_republish_keeps_the_day_and_items_and_moves_the_publication_time():
+    run = state.new_state()
+    issue = Digest(NOW.date(), NOW, (_entry(1), _entry(2)), {"qiita": "Qiita"})
+    run["digests"][NOW.date().isoformat()] = state.digest_record(issue)
+    run["rss"]["last_issue_pubdate"] = NOW.isoformat()
+    again = republish(run, issue, NOW + timedelta(hours=1))
+    assert (again.day, again.entries, again.source_names) == (issue.day, issue.entries, issue.source_names)
+    assert again.published_at == NOW + timedelta(hours=1)
+    assert run["rss"]["last_issue_pubdate"] == again.published_at.isoformat()
+    assert state.digest_from_record(run["digests"][issue.day.isoformat()]) == again

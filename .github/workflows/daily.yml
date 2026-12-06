@@ -10,6 +10,10 @@ on:
         description: "取得と出力の確認のみ"
         type: boolean
         default: false
+      republish:
+        description: "今日の日次号を配信し直す（公開日時を更新）"
+        type: boolean
+        default: false
       discord_part:
         description: "確認対象の分割メッセージ（YYYY-MM-DD:N）"
         type: string
@@ -56,9 +60,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run == true }}
+          REPUBLISH: ${{ inputs.republish == true }}
         run: |
           if [[ "$DRY_RUN" == "true" ]]; then
             python -m src.main --dry-run
+          elif [[ "$REPUBLISH" == "true" ]]; then
+            python -m src.main prepare --republish
           else
             python -m src.main prepare
           fi

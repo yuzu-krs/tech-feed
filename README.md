@@ -32,6 +32,8 @@ PythonがYAML設定を読み、情報源ごとの取得位置、モデルID、�
 
 ワークフローは既定ブランチへ生成ファイルを保存します。ブランチ保護を導入する場合はその書き込みを許可してください。GitHubの混雑時は指定時刻より遅れて起動することがあります。 [GitHubのスケジュール仕様](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
+表示を変えたあとなど、今日の日次号を配信し直すには、手動実行で **republish** を選びます。保存済みの今日の日次号を新しい公開日時で公開し直すので、RSSリーダーは新しい項目として受け取ります。取得は行わず、日付と記事は変わりません。
+
 ## Discord
 
 1. チャンネルの **連携サービス → ウェブフック** でIncoming Webhookを作成します。

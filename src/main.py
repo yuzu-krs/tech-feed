@@ -178,10 +178,7 @@ def prepare_issue(
         _log("no_daily_issue", day=day_key)
         return None
 
-    last_published = run_state["rss"].get("last_issue_pubdate")
-    published = now.replace(microsecond=0)
-    if last_published:
-        published = max(published, datetime.fromisoformat(last_published) + timedelta(seconds=1))
+    published = _publication_time(run_state, now)
     issue = Digest(today, published, entries, {source.id: source.name for source in config.sources}, ranking)
     run_state["digests"][day_key] = storage.digest_record(issue)
     run_state["rss"]["last_issue_pubdate"] = published.isoformat()
@@ -192,6 +189,29 @@ def prepare_issue(
          ranking=sum(len(board.rows) for board in ranking.leaderboards) if ranking else 0,
          discord_parts=len(run_state["discord"][day_key]))
     return issue
+
+
+def _publication_time(run_state: dict, now: datetime) -> datetime:
+    """Later than every earlier issue, so that readers order the issues and deliver each one once."""
+    last_published = run_state["rss"].get("last_issue_pubdate")
+    published = now.replace(microsecond=0)
+    if last_published:
+        published = max(published, datetime.fromisoformat(last_published) + timedelta(seconds=1))
+    return published
+
+
+def republish(run_state: dict, issue: Digest, now: datetime) -> Digest:
+    """Publish today's issue again with the same day and items.
+
+    Readers deliver an item by its publication time, so the issue is rendered
+    again from what is saved and gets a new time; nothing is collected.
+    """
+    published = _publication_time(run_state, now)
+    record = run_state["digests"][issue.day.isoformat()]
+    record["published_at"] = published.isoformat()
+    run_state["rss"]["last_issue_pubdate"] = published.isoformat()
+    _log("issue_republished", day=issue.day.isoformat(), published_at=published.isoformat())
+    return storage.digest_from_record(record)
 
 
 def _prune(run_state: dict, today: date, days: int) -> None:
@@ -242,6 +262,8 @@ def _prepare(args: argparse.Namespace) -> int:
     run_state = storage.load(ROOT / "data" / "state.json")
     now = datetime.now(UTC)
     issue = prepare_issue(config, run_state, _http(config), now, refresh=args.dry_run)
+    if args.republish and issue is not None:
+        issue = republish(run_state, issue, now)
     today = now.astimezone(ZoneInfo(config.settings["timezone"])).date()
     _prune(run_state, today, config.settings["retention_days"])
     digests = [storage.digest_from_record(value) for value in run_state["digests"].values()]
@@ -342,6 +364,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("prepare", "finish"), nargs="?", default="prepare")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--republish", action="store_true")
     parser.add_argument("--persist-git", action="store_true")
     parser.add_argument("--published-hash", default="")
     parser.add_argument("--discord-resolution", choices=("none", "sent", "retry"), default="none")
