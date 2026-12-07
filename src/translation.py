@@ -29,23 +29,23 @@ INSTRUCTIONS = """\
 
 - 各要素は原文の内容だけを訳します。説明、訳注、前置き、まとめは書かない。原文にない情報を補足・推測せず、原文の情報を省略・要約しない。
 - 認証の要否（認証なし、認証が必要 など）、攻撃の成立条件（ネットワーク経由、ローカルでの操作、特定の設定が必要 など）、対象バージョン、影響の内容を正確に訳す。「〜ない」「〜しない」「〜できない」という否定は否定のまま訳す。
+- authentication（認証）と authorization（認可）を区別する。unauthenticated は「認証なしの」「未認証の」、unauthorized は「認可されていない」「権限のない」と訳す。
 - 製品名・ベンダー名・CVE 番号・バージョン番号・ファイル名・パス・関数名・定数名などの固有名詞と識別子は原文の表記のまま残す。RCE、XSS、SQL、API などの略語もそのまま使う。
 - 文体は「〜される」「〜おそれがある」のようないい切る報告調で、簡潔に書く。改行は入れず、1 つの段落にする。
 - 原文が「…」で終わる途中の文なら、訳も途中で「…」で終え、続きを作らない。
 """
-_JAPANESE = re.compile(r"[぀-ヿ㐀-鿿]")
-_HIRAGANA = re.compile(r"[ぁ-ゖ]")
+_JAPANESE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 _MARKUP = re.compile(r"[*#`~<>[\]{}|_]")
 _LINK = re.compile(r"https?://")
 # What a translation must carry unchanged from its source: CVE and GHSA IDs,
 # versions, paths and other dotted names, mixed-case names such as WordPress,
-# acronyms, ports, years and hashes, URLs.
+# model numbers such as JA-A12, acronyms, ports, years and hashes, URLs.
 _PROTECTED = (
     re.compile(r"CVE-[0-9]{4}-[0-9]{4,}|GHSA-(?:[0-9a-z]{4}-){2}[0-9a-z]{4}", re.IGNORECASE),
     re.compile(r"(?<![A-Za-z0-9])\d+(?:\.\d+)+(?:-[A-Za-z0-9]+)*"),
     re.compile(r"[A-Za-z0-9_-]+(?:[._/][A-Za-z0-9_-]+)+"),
     re.compile(r"(?<![A-Za-z])[A-Za-z]*[a-z][A-Z][A-Za-z0-9]*(?![A-Za-z])"),
-    re.compile(r"(?<![A-Za-z])[A-Za-z]+[0-9]+[A-Z][A-Za-z0-9]*(?![A-Za-z])"),
+    re.compile(r"(?<![A-Za-z0-9])(?=[A-Za-z0-9-]*[A-Z])(?=[A-Za-z0-9-]*[0-9])[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"),
     re.compile(r"(?<![A-Za-z0-9])[A-Z]{2,}[0-9]*(?![A-Za-z])"),
     re.compile(r"(?<![A-Za-z0-9])[0-9]{3,}(?![A-Za-z0-9])"),
     re.compile(r"(?<![0-9A-Za-z])(?=[0-9a-f]*[0-9])[0-9a-f]{8,}(?![0-9A-Za-z])", re.IGNORECASE),
@@ -100,7 +100,7 @@ def _fault(source: str, text: str, products: tuple[str, ...]) -> str:
     Japanese, is far shorter or longer than its source, grew markup or a link,
     or lost a version, an identifier or a product name the source states.
     """
-    if not _HIRAGANA.search(text):
+    if text.casefold() == source.casefold() or not _JAPANESE.search(text):
         return "not_japanese"
     if not max(8, len(source) // 5) <= len(text) <= min(MAX_OVERVIEW, 2 * len(source) + 40):
         return "length"
@@ -218,7 +218,8 @@ class Translator:
             entry, text = entries[index], clean_text(reply)
             if fault := _fault(sources[index], text, entry.products):
                 rejected += 1
-                self._log("translation_rejected", id=entry.title, reason=fault, japanese=text)
+                self._log("translation_rejected", id=entry.title, reason=fault, source=sources[index],
+                          japanese=text)
                 continue
             localized[index] = replace(entry, summary_ja=text)
             self._log("translation_item", id=entry.title, source=sources[index], japanese=text)

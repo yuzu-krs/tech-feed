@@ -261,6 +261,9 @@ CHANGED = [
      "Example Gateway 2.0.1以前は攻撃者がファイルを読める。CVE-2026-0002が関連する。", "identifier"),
     (GATEWAY, "Example Gateway before 2.0.1 allows attackers to read files.",
      "サンプルゲートウェイ 2.0.1以前は攻撃者がファイルを読める。", "product"),  # renamed the product
+    # A catalogue title such as CVE-2026-145858's: the model number has to survive the translation.
+    ((), "Edimax BR-6288ACL mp os command injection", "Edimax BR-6208ACL mp OSコマンドインジェクション",
+     "identifier"),
 ]
 # Translations that keep every name, version and identifier the source states.
 FAITHFUL = [
@@ -288,6 +291,8 @@ FAITHFUL = [
      "米国の機種に問題が発見された。例として、SHA-256のハッシュが5f4dcc3b5aa765d61d8327deb882cf99の"
      "機種がある。"),
     ((), "Attackers can POST a crafted template…", "攻撃者は細工したテンプレートをPOSTできる…"),
+    # A catalogue title reads as Japanese with katakana and kanji alone.
+    ((), "Edimax BR-6288ACL mp os command injection", "Edimax BR-6288ACL mp OSコマンドインジェクション"),
     # An overview that does not name its product is shown with the product in front of it.
     (GATEWAY, "An issue in Node.js 18.20.5 and 20.16 allows XSS via the a.m. endpoint.",
      "Example Gateway — Node.js 18.20.5および20.16の問題により、XSSが可能になる。"),
@@ -299,7 +304,7 @@ def test_a_reply_that_disagrees_with_its_source_keeps_english(products, source, 
     translator, events = _recorded(Gemini(reply))
     assert translator.localize((_cve(1, source, products),)) == (_cve(1, source, products),)
     assert _report(events) == [
-        ("translation_rejected", {"id": "CVE-2026-0001", "reason": reason, "japanese": reply}),
+        ("translation_rejected", {"id": "CVE-2026-0001", "reason": reason, "source": source, "japanese": reply}),
         ("translation_ok", {"model": MODEL, "translated": 0, "rejected": 1}),
     ]
 
@@ -369,7 +374,7 @@ def test_one_rejected_overview_does_not_cost_the_others_their_translation():
     assert [entry.summary_ja for entry in result] == [UPLOAD_JA, "", BYPASS_JA]
     # "Memphisに脆弱性がある。" is a summary of PASSWORD, far shorter than a translation of it.
     assert _report(events) == [
-        ("translation_rejected", {"id": "CVE-2026-0002", "reason": "length",
+        ("translation_rejected", {"id": "CVE-2026-0002", "reason": "length", "source": PASSWORD,
                                   "japanese": "Memphisに脆弱性がある。"}),
         ("translation_ok", {"model": MODEL, "translated": 2, "rejected": 1}),
     ]
