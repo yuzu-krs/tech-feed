@@ -1912,11 +1912,9 @@
     }
   ],
   "rss": {
-    "deployed_sha256": "07f4555575618c8ea5e8a12d68dbfbe815b89490e2bc49adcc240cdb05ed2d64",
+    "deployed_sha256": "803518a8ec45ab3727780571ac86930bcdd5012dbfa3ebc8b8ebffc783c2fbbb",
     "last_issue_pubdate": "2026-12-07T22:02:18+00:00",
     "published_days": [
-      "2026-12-06",
-      "2026-12-07",
       "2026-12-08"
     ]
   },
