@@ -11,3 +11,9 @@ http:
   timeout_seconds: 20
   attempts: 3
   max_wait_seconds: 120
+translation:
+  # Security News の英語の概要を日本語に翻訳する Gemini API のモデル。
+  # 無料枠で使えるモデル（料金表で Input / Output が Free of charge と示されるもの）を指定する。
+  # https://ai.google.dev/gemini-api/docs/pricing
+  model: gemini-3.8-flash
+  timeout_seconds: 60

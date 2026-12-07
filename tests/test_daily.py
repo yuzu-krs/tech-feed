@@ -136,11 +136,11 @@ def test_without_discord_secret_records_skip():
 
 def test_advisory_details_and_older_records_survive_storage():
     detail = Entry("security", "cve_list_v5", "CVE-2026-0001", "https://example.com/cve", "security:CVE-2026-0001",
-                   NOW, summary="Overview", products=("Example Gateway", "Library"), cvss=98)
+                   NOW, summary="Overview", summary_ja="概要", products=("Example Gateway", "Library"), cvss=98)
     assert state.entry_from_record(state.entry_record(detail)) == detail
     stored = state.entry_record(detail)
-    del stored["summary"], stored["products"], stored["cvss"]
-    assert state.entry_from_record(stored) == replace(detail, summary="", products=(), cvss=0)
+    del stored["summary"], stored["summary_ja"], stored["products"], stored["cvss"]
+    assert state.entry_from_record(stored) == replace(detail, summary="", summary_ja="", products=(), cvss=0)
 
 
 def test_publication_fingerprint_covers_the_feed_and_the_page():

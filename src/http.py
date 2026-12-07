@@ -14,6 +14,9 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 USER_AGENT = "tech-feed/1.0 (+https://github.com/yuzu-krs/tech-feed)"
 DEFAULT_MAX_BYTES = 8 * 1024 * 1024
+# The only headers that follow a redirect to another host. Anything else may
+# hold a credential: an Authorization bearer, an API key.
+_PUBLIC_HEADERS = frozenset({"accept", "accept-encoding", "user-agent"})
 
 
 class HttpError(RuntimeError):
@@ -43,7 +46,9 @@ class _Redirect(HTTPRedirectHandler):
             raise HttpError("unsafe redirect", status=code)
         request = super().redirect_request(req, fp, code, msg, headers, newurl)
         if request and urlsplit(req.full_url).hostname != target.hostname:
-            request.remove_header("Authorization")
+            for name in list(request.headers):
+                if name.lower() not in _PUBLIC_HEADERS:
+                    request.remove_header(name)
         return request
 
 
@@ -93,6 +98,30 @@ class HttpClient:
         headers: dict | None = None,
         max_bytes: int | None = None,
     ) -> Response:
+        return self._send(url, params=params, headers=headers, max_bytes=max_bytes)
+
+    def post(
+        self,
+        url: str,
+        *,
+        body: bytes,
+        headers: dict | None = None,
+        max_bytes: int | None = None,
+        timeout: float | None = None,
+    ) -> Response:
+        """Send a body to an HTTPS endpoint, under the same retries and size limits as a read."""
+        return self._send(url, headers=headers, max_bytes=max_bytes, data=body, timeout=timeout)
+
+    def _send(
+        self,
+        url: str,
+        *,
+        params: dict | None = None,
+        headers: dict | None = None,
+        max_bytes: int | None = None,
+        data: bytes | None = None,
+        timeout: float | None = None,
+    ) -> Response:
         target = urlsplit(url)
         if target.scheme != "https" or not target.hostname or target.username is not None:
             raise HttpError("invalid HTTPS endpoint")
@@ -115,8 +144,8 @@ class HttpClient:
                 time.sleep(due - now)
             transient = True
             try:
-                request = Request(url, headers=request_headers)
-                with self._opener.open(request, timeout=self.timeout) as reply:
+                request = Request(url, headers=request_headers, data=data)
+                with self._opener.open(request, timeout=timeout or self.timeout) as reply:
                     if reply.headers.get("Content-Encoding", "").lower() == "gzip":
                         with gzip.GzipFile(fileobj=reply) as compressed:
                             body = compressed.read(size_limit + 1)

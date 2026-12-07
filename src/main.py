@@ -9,6 +9,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -16,9 +17,11 @@ from xml.etree.ElementTree import ParseError
 from zoneinfo import ZoneInfo
 
 from src import state as storage
+from src import translation
 from src.collectors import ai_models, benchmark, news, releases, security
 from src.collectors.rss import canonical_url
 from src.config import Config, load_config
+from src.formatters.common import facts
 from src.formatters.markdown import render_chunks
 from src.http import HttpClient, HttpError
 from src.models import UTC, Benchmark, Digest, Entry
@@ -47,6 +50,18 @@ def _http(config: Config) -> HttpClient:
         max_wait=settings["max_wait_seconds"],
         github_token=os.environ.get("GH_TOKEN", ""),
         min_intervals=intervals,
+    )
+
+
+def _translator(config: Config, client: HttpClient) -> translation.Translator:
+    """Reads the Gemini API key from the environment; it exists nowhere else in the run."""
+    settings = config.settings["translation"]
+    return translation.Translator(
+        client,
+        key=os.environ.get(translation.KEY_VARIABLE, ""),
+        model=settings["model"],
+        timeout=settings["timeout_seconds"],
+        log=_log,
     )
 
 
@@ -161,7 +176,13 @@ def _choose(
 
 
 def prepare_issue(
-    config: Config, run_state: dict, client: HttpClient, now: datetime, *, refresh: bool = False
+    config: Config,
+    run_state: dict,
+    client: HttpClient,
+    now: datetime,
+    *,
+    refresh: bool = False,
+    translator: translation.Translator | None = None,
 ) -> Digest | None:
     today = now.astimezone(ZoneInfo(config.settings["timezone"])).date()
     day_key = today.isoformat()
@@ -177,6 +198,10 @@ def prepare_issue(
     if not entries and ranking is None:
         _log("no_daily_issue", day=day_key)
         return None
+    if translator is not None:
+        # Only what this issue publishes reaches Gemini, and the Japanese it
+        # returns is saved with the issue: a rerun never translates again.
+        entries = translator.localize(entries)
 
     published = _publication_time(run_state, now)
     issue = Digest(today, published, entries, {source.id: source.name for source in config.sources}, ranking)
@@ -257,11 +282,29 @@ def _workflow_output(values: dict[str, str]) -> None:
                 stream.write(f"{key}={value}\n")
 
 
+def _preview_translation(issue: Digest, translator: translation.Translator) -> Digest:
+    """Show the Japanese overviews an issue would carry. A dry run saves nothing."""
+    originals = {entry.key: entry for entry in issue.entries}
+    entries = translator.localize(issue.entries)
+    pairs = [
+        (entry, originals[entry.key])
+        for entry in entries
+        if entry.summary_ja and not originals[entry.key].summary_ja
+    ]
+    if pairs:
+        print("=== 翻訳確認（保存されません） ===")
+    for entry, original in pairs:
+        print(f"{entry.title}\n  EN: {facts(original).overview}\n  JA: {entry.summary_ja}")
+    return replace(issue, entries=entries)
+
+
 def _prepare(args: argparse.Namespace) -> int:
     config = load_config(ROOT / "config")
     run_state = storage.load(ROOT / "data" / "state.json")
     now = datetime.now(UTC)
-    issue = prepare_issue(config, run_state, _http(config), now, refresh=args.dry_run)
+    client = _http(config)
+    translator = _translator(config, client)
+    issue = prepare_issue(config, run_state, client, now, refresh=args.dry_run, translator=translator)
     if args.republish and issue is not None:
         issue = republish(run_state, issue, now)
     today = now.astimezone(ZoneInfo(config.settings["timezone"])).date()
@@ -271,6 +314,7 @@ def _prepare(args: argparse.Namespace) -> int:
     html = page.render(digests, config.settings["feed_url"])
     if args.dry_run:
         if issue is not None:
+            issue = _preview_translation(issue, translator)
             print("\n\n".join(render_chunks(issue)))
         _log("dry_run", rss_bytes=len(rendered), page_bytes=len(html), items=len(digests))
         return 0

@@ -165,6 +165,7 @@ def advisory(entry: Entry) -> Advisory:
     return Advisory(
         products=entry.products,
         summary=entry.summary,
+        summary_ja=entry.summary_ja,
         cvss=entry.cvss,
         cvss_version=entry.cvss_version,
         cvss_source=entry.cvss_source,

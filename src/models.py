@@ -30,6 +30,9 @@ class Entry:
     # Advisory details for security entries: affected products, an upstream
     # overview, and the CVSS base score multiplied by ten (0 when unknown).
     summary: str = ""
+    # The overview in Japanese: empty for an upstream overview that is already
+    # Japanese or when Gemini could not translate the English one.
+    summary_ja: str = ""
     products: tuple[str, ...] = ()
     cvss: int = 0
     # How that score was rated: the CVSS version, the provider that published it and its vector.
@@ -44,6 +47,7 @@ class Advisory:
 
     products: tuple[str, ...] = ()
     summary: str = ""
+    summary_ja: str = ""
     cvss: int = 0
     cvss_version: str = ""
     cvss_source: str = ""

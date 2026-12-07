@@ -1,0 +1,198 @@
+"""Japanese overviews for the Security News of a daily issue.
+
+Gemini translates the English overviews of the vulnerabilities an issue will
+publish. An entry keeps its English overview whenever translation is not
+possible: no API key, an API error, a malformed reply, or a reply that does not
+carry the original's product names, versions and identifiers.
+"""
+
+import json
+import re
+from collections.abc import Callable, Sequence
+from dataclasses import replace
+
+from src.collectors.security import MAX_OVERVIEW
+from src.formatters.common import clean_text, facts, mentions
+from src.http import HttpClient, HttpError
+from src.models import Entry
+
+API = "https://generativelanguage.googleapis.com/v1beta/models"
+KEY_VARIABLE = "GEMINI_API_KEY"
+KEY_HEADER = "x-goog-api-key"
+# One request per issue. Gemini 3 and newer models reason before they answer,
+# and their reasoning counts as output.
+MAX_OUTPUT_TOKENS = 8192
+MAX_RESPONSE_BYTES = 256 * 1024
+INSTRUCTIONS = """\
+あなたは脆弱性情報の英日翻訳者です。利用者から JSON の配列で英語の脆弱性の概要が渡されます。
+配列の各要素を日本語に翻訳し、同じ要素数・同じ順序の JSON の文字列配列だけを返してください。
+
+- 各要素は原文の内容だけを訳します。説明、訳注、前置き、まとめは書かない。原文にない情報を補足・推測せず、原文の情報を省略・要約しない。
+- 認証の要否（認証なし、認証が必要 など）、攻撃の成立条件（ネットワーク経由、ローカルでの操作、特定の設定が必要 など）、対象バージョン、影響の内容を正確に訳す。「〜ない」「〜しない」「〜できない」という否定は否定のまま訳す。
+- 製品名・ベンダー名・CVE 番号・バージョン番号・ファイル名・パス・関数名・定数名などの固有名詞と識別子は原文の表記のまま残す。RCE、XSS、SQL、API などの略語もそのまま使う。
+- 文体は「〜される」「〜おそれがある」のようないい切る報告調で、簡潔に書く。改行は入れず、1 つの段落にする。
+- 原文が「…」で終わる途中の文なら、訳も途中で「…」で終え、続きを作らない。
+"""
+_JAPANESE = re.compile(r"[぀-ヿ㐀-鿿]")
+_HIRAGANA = re.compile(r"[ぁ-ゖ]")
+_MARKUP = re.compile(r"[*#`~<>[\]{}|_]")
+_LINK = re.compile(r"https?://")
+# What a translation must carry unchanged from its source: CVE and GHSA IDs,
+# versions, paths and other dotted names, mixed-case names such as WordPress,
+# acronyms, ports, years and hashes, URLs.
+_PROTECTED = (
+    re.compile(r"CVE-[0-9]{4}-[0-9]{4,}|GHSA-(?:[0-9a-z]{4}-){2}[0-9a-z]{4}", re.IGNORECASE),
+    re.compile(r"(?<![A-Za-z0-9])\d+(?:\.\d+)+(?:-[A-Za-z0-9]+)*"),
+    re.compile(r"[A-Za-z0-9_-]+(?:[._/][A-Za-z0-9_-]+)+"),
+    re.compile(r"(?<![A-Za-z])[A-Za-z]*[a-z][A-Z][A-Za-z0-9]*(?![A-Za-z])"),
+    re.compile(r"(?<![A-Za-z])[A-Za-z]+[0-9]+[A-Z][A-Za-z0-9]*(?![A-Za-z])"),
+    re.compile(r"(?<![A-Za-z0-9])[A-Z]{2,}[0-9]*(?![A-Za-z])"),
+    re.compile(r"(?<![A-Za-z0-9])[0-9]{3,}(?![A-Za-z0-9])"),
+    re.compile(r"(?<![0-9A-Za-z])(?=[0-9a-f]*[0-9])[0-9a-f]{8,}(?![0-9A-Za-z])", re.IGNORECASE),
+    re.compile(r"https?://[^\s.,;:!?()\[\]<>]+"),
+)
+_ABBREVIATION = re.compile(r"[A-Za-z](?:\.[A-Za-z])+")
+_FENCE = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL)
+
+
+def _quiet(event: str, **fields: object) -> None:
+    pass
+
+
+def _squash(text: str) -> str:
+    """Compare names without regard to case or to the separators numbers are often written with."""
+    return re.sub(r"[,_\s]", "", text.casefold())
+
+
+def _protected(source: str) -> set[str]:
+    return {
+        _squash(token)
+        for pattern in _PROTECTED
+        for match in pattern.finditer(source)
+        for token in match.group(0).split()
+        if not _ABBREVIATION.fullmatch(token)  # "e.g." and "U.S." are words, not paths
+    }
+
+
+def _fault(source: str, text: str, products: tuple[str, ...]) -> str:
+    """Why a translation cannot stand in for its source; an empty string when it can.
+
+    This reads the reply, not its meaning: it catches a reply that is not
+    Japanese, is far shorter or longer than its source, grew markup or a link,
+    or lost a version, an identifier or a product name the source states.
+    """
+    if not _HIRAGANA.search(text):
+        return "not_japanese"
+    if not max(8, len(source) // 5) <= len(text) <= min(MAX_OVERVIEW, 2 * len(source) + 40):
+        return "length"
+    if set(_MARKUP.findall(text)) - set(_MARKUP.findall(source)):
+        return "markup"
+    if _LINK.search(text) and not _LINK.search(source):
+        return "markup"
+    kept = _squash(text)
+    if any(token not in kept for token in _protected(source)):
+        return "identifier"
+    if any(not mentions(text, product) for product in products if mentions(source, product)):
+        return "product"
+    return ""
+
+
+def _source(entry: Entry) -> str:
+    """The overview an entry shows today, when it is written to be translated."""
+    overview = facts(entry).overview
+    return overview if overview and not _JAPANESE.search(overview) else ""
+
+
+def _texts(payload: object) -> list[str]:
+    """The translations of a complete reply, in the order they were requested."""
+    candidates = payload.get("candidates") if isinstance(payload, dict) else None
+    first = candidates[0] if isinstance(candidates, list) and candidates else None
+    if not isinstance(first, dict) or first.get("finishReason") != "STOP":
+        raise ValueError("incomplete reply")
+    content = first.get("content")
+    parts = content.get("parts") if isinstance(content, dict) else None
+    text = "".join(
+        part["text"] for part in parts if isinstance(part, dict) and isinstance(part.get("text"), str)
+    ) if isinstance(parts, list) else ""
+    fenced = _FENCE.fullmatch(text.strip())
+    value = json.loads(fenced[1] if fenced else text)
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise ValueError("malformed reply")
+    return value
+
+
+class Translator:
+    """Translates through the shared HTTP client. The API key travels in a request header only."""
+
+    def __init__(
+        self,
+        client: HttpClient,
+        *,
+        key: str,
+        model: str,
+        timeout: float,
+        log: Callable[..., None] = _quiet,
+    ) -> None:
+        self._client = client
+        self._key = key.strip()
+        self._model = model
+        self._timeout = timeout
+        self._log = log
+
+    def localize(self, entries: Sequence[Entry]) -> tuple[Entry, ...]:
+        """Japanese overviews for the security entries; every other entry passes through.
+
+        An overview already in Japanese is used as it is. One request carries
+        all the overviews, and an entry whose overview was not translated
+        keeps its English one.
+        """
+        sources = [_source(entry) for entry in entries]
+        wanted = [index for index, source in enumerate(sources) if source]
+        if not wanted:
+            self._log("translation_skipped", reason="nothing_to_translate")
+            return tuple(entries)
+        if not self._key:
+            self._log("translation_skipped", reason="no_key")
+            return tuple(entries)
+        try:
+            replies = self._ask([sources[index] for index in wanted])
+            if len(replies) != len(wanted):
+                raise ValueError("reply does not match the request")
+        except Exception as exc:  # Translating is optional: no failure may stop the issue.
+            self._log(
+                "translation_failed",
+                reason=str(exc) if isinstance(exc, (HttpError, ValueError)) else type(exc).__name__,
+            )
+            return tuple(entries)
+
+        localized = list(entries)
+        rejected = 0
+        for index, reply in zip(wanted, replies):
+            entry, text = entries[index], clean_text(reply)
+            if fault := _fault(sources[index], text, entry.products):
+                rejected += 1
+                self._log("translation_rejected", id=entry.title, reason=fault, japanese=text)
+                continue
+            localized[index] = replace(entry, summary_ja=text)
+        self._log("translation_ok", translated=len(wanted) - rejected, rejected=rejected)
+        return tuple(localized)
+
+    def _ask(self, sources: list[str]) -> list[str]:
+        request = {
+            "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
+            "contents": [{"role": "user", "parts": [{"text": json.dumps(sources, ensure_ascii=False)}]}],
+            "generationConfig": {
+                "temperature": 0,
+                "maxOutputTokens": MAX_OUTPUT_TOKENS,
+                "responseMimeType": "application/json",
+                "responseSchema": {"type": "ARRAY", "items": {"type": "STRING"}},
+            },
+        }
+        reply = self._client.post(
+            f"{API}/{self._model}:generateContent",
+            body=json.dumps(request, ensure_ascii=False).encode("utf-8"),
+            headers={KEY_HEADER: self._key, "Content-Type": "application/json"},
+            max_bytes=MAX_RESPONSE_BYTES,
+            timeout=self._timeout,
+        )
+        return _texts(reply.json())

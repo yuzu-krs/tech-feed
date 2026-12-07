@@ -143,8 +143,8 @@ class Vulnerability:
     stated: tuple[Fact, ...] = ()
 
 
-def _names(text: str, product: str) -> bool:
-    """Whether an overview already names an affected product.
+def mentions(text: str, product: str) -> bool:
+    """Whether an overview names an affected product.
 
     It does when the name appears as it is listed, or without a leading vendor
     name; a single shared word such as "kernel" does not count.
@@ -155,19 +155,29 @@ def _names(text: str, product: str) -> bool:
     )
 
 
+TRANSLATION_NOTE = "概要の日本語訳はGemini APIによる機械翻訳です。"
+
+
+def translated(entries) -> bool:
+    """Whether Gemini translated any overview of these entries."""
+    return any(entry.summary_ja for entry in entries)
+
+
 def facts(entry: Entry) -> Vulnerability:
     """What the sources state about a vulnerability.
 
-    The overview is the source's own concise statement. It names a product only
-    when the source did; a statement is present only when a source provided it.
+    The overview is the source's own concise statement, in Japanese when the
+    source wrote it in Japanese or Gemini translated it. It names a product
+    only when the source did; a statement is present only when a source
+    provided it.
     """
     state = advisory(entry)
     identifier = clean_text(state.identifier or entry.title)
-    text, products = concise(clean_text(state.summary)), [
+    text, products = concise(clean_text(state.summary_ja or state.summary)), [
         clean_text(product) for product in state.products
     ]
     products = [product for product in products if product]
-    if text and products and not any(_names(text, product) for product in products):
+    if text and products and not any(mentions(text, product) for product in products):
         text = f"{products[0]} — {text}"
     overview = text or clean_text(entry.title)
     if overview == identifier:
@@ -175,7 +185,7 @@ def facts(entry: Entry) -> Vulnerability:
     label, detail = rating(state)
     stated = (
         Fact("products", "、".join(
-            product for product in products if not _names(overview, product)
+            product for product in products if not mentions(overview, product)
         )) if products else None,
         Fact("rating", label, detail=detail, vector=clean_text(state.cvss_vector),
              level=severity(state)) if label else None,

@@ -2,19 +2,22 @@ import logging
 from collections.abc import Iterator
 from urllib.parse import quote
 
+from src.collectors.security import credits
 from src.formatters.common import (
-    ADVISORY_DATASET,
     ARENA_DATASET,
     CC_BY,
+    TRANSLATION_NOTE,
     clean_text,
     daily_title,
+    facts,
     item_text,
     ranking_note,
     ranking_title,
     ranking_url,
     sections,
+    translated,
 )
-from src.models import Benchmark, Digest
+from src.models import Benchmark, Digest, Entry
 
 MAX_MESSAGE_LENGTH = 2000
 _LOGGER = logging.getLogger(__name__)
@@ -65,6 +68,52 @@ def _ranking(benchmark: Benchmark) -> list[str]:
     ]
 
 
+def _vulnerability(entry: Entry, limit: int) -> list[str]:
+    """A vulnerability as the feed shows it: "CVE ID：overview", then what the line left out."""
+    item = facts(entry)
+    if not item.overview and not item.stated:
+        link = _link(entry.title, entry.url, limit)
+        return [f"・{link}"] if link else []
+    head = _link(item.identifier, item.url, limit)
+    if not head:
+        return []
+    marks, details = [], []
+    for fact in item.stated:
+        if fact.kind == "rating":
+            marks.append(_escape(fact.text, 60))
+            if fact.detail:
+                details.append(_escape(f"CVSS {fact.detail}", 200))
+            if fact.vector:
+                details.append(_escape(fact.vector, 400))
+        elif fact.kind == "kev":
+            marks.append(_link(fact.text, fact.url, 300) if fact.url else _escape(fact.text, 60))
+        else:
+            details.append(_link(fact.text, fact.url, 300) if fact.url else _escape(fact.text, 300))
+    tail = f"（{'、'.join(marks)}）" if marks else ""
+    # An overview that would not fit in its message is cut, as a long title is.
+    room = limit - message_length(f"・{head}：{tail}") - 1
+    overview = f"：{_escape(item.overview, max(1, room))}" if item.overview else ""
+    line = f"・{head}{overview}{tail}"
+    # The facts stay with their vulnerability when the section splits over messages.
+    return [line + (f"\n　{'｜'.join(details)}" if details else "")]
+
+
+def _credit(entries: tuple[Entry, ...]) -> str:
+    """Name every security database a section draws on, and say when Gemini translated its overviews."""
+    if not (used := credits(entries)):
+        return ""
+    parts = []
+    for name, url, notice, notice_url in used:
+        part = _link(name, url, 400)
+        if notice and notice_url:
+            part += f"（{_link(notice, notice_url, 400)}）"
+        elif notice:
+            part += f"（{_escape(notice, 400)}）"
+        parts.append(part)
+    line = f"出典 {'・'.join(parts)}"
+    return f"{line}。{TRANSLATION_NOTE}" if translated(entries) else line
+
+
 def _sections(digest: Digest, title: str) -> Iterator[tuple[str, list[str]]]:
     skipped_links = 0
     for category, heading, entries in sections(digest):
@@ -75,19 +124,18 @@ def _sections(digest: Digest, title: str) -> Iterator[tuple[str, list[str]]]:
 
         limit = MAX_MESSAGE_LENGTH - message_length(f"{title}\n\n{header}\n・")
         lines = []
-        has_advisory = False
         for entry in entries:
-            if link := _link(item_text(entry, digest), entry.url, limit):
+            if category == "security":
+                if lines_of := _vulnerability(entry, limit):
+                    lines.extend(lines_of)
+                else:
+                    skipped_links += 1
+            elif link := _link(item_text(entry, digest), entry.url, limit):
                 lines.append(f"・{link}")
-                has_advisory |= entry.source == "github_advisory"
             else:
                 skipped_links += 1
-
-        if has_advisory:
-            lines.append(
-                f"出典 {_link('GitHub Advisory Database', ADVISORY_DATASET)}"
-                f"（{_link('CC BY 4.0', CC_BY)}）"
-            )
+        if credit := (_credit(entries) if category == "security" else ""):
+            lines.append(credit)
         if lines:
             yield header, lines
 

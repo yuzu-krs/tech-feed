@@ -59,6 +59,8 @@ jobs:
       - id: collect
         env:
           GH_TOKEN: ${{ github.token }}
+          # Gemini reads it from the environment and sends it in a request header only.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run == true }}
           REPUBLISH: ${{ inputs.republish == true }}
         run: |

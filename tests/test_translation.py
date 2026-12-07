@@ -1,0 +1,424 @@
+"""Gemini translation of Security News: what is sent, what is kept, and when English stays."""
+
+import json
+import shutil
+from dataclasses import replace
+from datetime import datetime, timedelta
+from email.message import Message
+from io import BytesIO
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request
+
+import pytest
+import yaml
+
+from src import state, translation
+from src.config import Config, Source, load_config
+from src.formatters.common import facts
+from src.http import HttpClient, HttpError, Response, _Redirect
+from src.main import ROOT, _preview_translation, _translator, prepare_issue
+from src.models import UTC, Collection, Digest, Entry
+
+NOW = datetime(2026, 12, 7, tzinfo=UTC)
+KEY = "test-key-that-must-stay-out-of-logs"
+MODEL = "gemini-3.8-flash"
+URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
+XERTE = ("Xerte Online Toolkits",)
+MEMPHIS = ("Memphis",)
+GATEWAY = ("Example Gateway",)
+# Published CVE descriptions, as an issue shows them.
+UPLOAD = (
+    "Xerte Online Toolkits before 3.13.8 and 3.14.1 allows unauthenticated attackers to upload "
+    "PHP code via website_code/php/import/import.php."
+)
+UPLOAD_JA = (
+    "Xerte Online Toolkits 3.13.8未満および3.14.1は、website_code/php/import/import.php経由で"
+    "認証なしの攻撃者がPHPコードをアップロードできる。"
+)
+PASSWORD = (
+    "Memphis through 1.4.4 allows unauthenticated attackers to gain administrative access "
+    "when ROOT_PASSWORD is unset."
+)
+PASSWORD_JA = (
+    "Memphis 1.4.4以前には、ROOT_PASSWORDが未設定の場合に認証なしの攻撃者が管理者権限を"
+    "取得できる脆弱性が存在する。"
+)
+BYPASS = (
+    "MeterSphere 3.6.4-lts through 3.6.10-lts allows unauthenticated attackers to log in "
+    "using only a valid accessKey in ApiKeyHandler.getUser."
+)
+BYPASS_JA = (
+    "MeterSphere 3.6.4-ltsから3.6.10-ltsには、ApiKeyHandler.getUserの脆弱性があり、"
+    "有効なaccessKeyだけで認証なしの攻撃者がログインできる。"
+)
+
+
+def _reply(*texts: str) -> bytes:
+    return json.dumps({"candidates": [{
+        "content": {"parts": [{"text": json.dumps(list(texts), ensure_ascii=False)}]}, "finishReason": "STOP",
+    }]}).encode("utf-8")
+
+
+class Gemini:
+    """What reached the API, and the reply it gives."""
+
+    def __init__(self, *texts: str, payload: bytes | None = None, error: Exception | None = None):
+        self.calls = []
+        self.payload = _reply(*texts) if payload is None else payload
+        self.error = error
+
+    def post(self, url, *, body, headers=None, max_bytes=None, timeout=None) -> Response:
+        self.calls.append({"url": url, "body": body, "headers": dict(headers or {}),
+                           "max_bytes": max_bytes, "timeout": timeout})
+        if self.error:
+            raise self.error
+        return Response(self.payload, Message(), url, 200)
+
+    def sent(self) -> list[str]:
+        """The overviews of the last request, as Gemini received them."""
+        return json.loads(json.loads(self.calls[-1]["body"])["contents"][0]["parts"][0]["text"])
+
+
+def _recorded(gemini: Gemini, key: str = KEY):
+    events = []
+    return translation.Translator(
+        gemini, key=key, model=MODEL, timeout=60, log=lambda event, **fields: events.append((event, fields))
+    ), events
+
+
+def _cve(number: int, summary: str, products: tuple[str, ...] = ()) -> Entry:
+    identifier = f"CVE-2026-{number:04d}"
+    return Entry(
+        "security", "cve_list_v5", identifier, f"https://www.cve.org/CVERecord?id={identifier}",
+        f"security:{identifier}", NOW, priority=(0, 0, 1, 0, 0, 96, 1), summary=summary, products=products,
+        cvss=96, cvss_version="3.1", cvss_source="Example CNA",
+        cvss_vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    )
+
+
+def _news(index: int) -> Entry:
+    return Entry("news", "zenn_1", f"記事 {index}", f"https://zenn.dev/a/articles/{index}", f"n:{index}", NOW)
+
+
+def test_the_key_travels_in_a_request_header_only():
+    gemini = Gemini(UPLOAD_JA)
+    translator, events = _recorded(gemini)
+    translator.localize((_cve(1, UPLOAD, XERTE),))
+    call = gemini.calls[-1]
+    assert call["url"] == URL and call["timeout"] == 60
+    assert call["headers"] == {"x-goog-api-key": KEY, "Content-Type": "application/json"}
+    assert call["max_bytes"] == translation.MAX_RESPONSE_BYTES
+    # Neither the URL, the body nor a log line carries the key.
+    assert KEY not in call["url"] and KEY not in call["body"].decode("utf-8")
+    assert all(KEY not in json.dumps(fields) for _, fields in events)
+
+    request = json.loads(call["body"])
+    assert request["generationConfig"] == {
+        "temperature": 0, "maxOutputTokens": translation.MAX_OUTPUT_TOKENS,
+        "responseMimeType": "application/json", "responseSchema": {"type": "ARRAY", "items": {"type": "STRING"}},
+    }
+    assert request["contents"] == [{
+        "role": "user", "parts": [{"text": json.dumps([UPLOAD], ensure_ascii=False)}],
+    }]
+    assert "補足・推測せず" in request["systemInstruction"]["parts"][0]["text"]
+
+
+def test_english_overviews_are_translated_and_japanese_ones_are_left_alone():
+    japanese = _cve(1, "Example Gateway に脆弱性が存在します。", GATEWAY)
+    english = _cve(2, UPLOAD, XERTE)
+    bare = _cve(4, "")  # nothing to translate: the issue shows the CVE ID alone
+    gemini = Gemini(UPLOAD_JA)
+    translator, events = _recorded(gemini)
+
+    result = translator.localize((japanese, _news(3), english, bare))
+
+    # One request carries every English overview of the issue, and nothing else.
+    assert gemini.sent() == [UPLOAD]
+    assert result == (japanese, _news(3), replace(english, summary_ja=UPLOAD_JA), bare)
+    assert result[2].summary == UPLOAD  # the original stays saved beside its translation
+    assert events == [("translation_ok", {"translated": 1, "rejected": 0})]
+
+
+def test_nothing_is_requested_without_an_english_overview():
+    gemini = Gemini()
+    translator, events = _recorded(gemini)
+    entries = (_cve(1, "Example Gateway に脆弱性が存在します。"), _cve(2, ""), _news(3))
+    assert translator.localize(entries) == entries and gemini.calls == []
+    assert events == [("translation_skipped", {"reason": "nothing_to_translate"})]
+
+
+def test_the_key_comes_from_the_environment_and_no_log_shows_it(monkeypatch, capsys):
+    gemini = Gemini(UPLOAD_JA)
+    config = load_config(ROOT / "config")
+    monkeypatch.delenv(translation.KEY_VARIABLE, raising=False)
+    entries = (_cve(1, UPLOAD),)
+
+    assert _translator(config, gemini).localize(entries) == entries and gemini.calls == []
+    monkeypatch.setenv(translation.KEY_VARIABLE, KEY)
+    assert _translator(config, gemini).localize(entries)[0].summary_ja == UPLOAD_JA
+    assert gemini.calls[-1]["headers"]["x-goog-api-key"] == KEY
+    logged = capsys.readouterr().err
+    assert '"translation_skipped"' in logged and '"no_key"' in logged and '"translation_ok"' in logged
+    assert KEY not in logged
+
+
+@pytest.mark.parametrize("error", [
+    HttpError("HTTP 400", status=400), HttpError("HTTP 403", status=403), HttpError("HTTP 429", status=429),
+    HttpError("HTTP 503", status=503), HttpError("HTTP read failed (URLError)"), OSError("connection reset"),
+])
+def test_an_api_error_keeps_every_english_overview(error):
+    translator, events = _recorded(Gemini(error=error))
+    entries = (_cve(1, UPLOAD), _cve(2, PASSWORD))
+    assert translator.localize(entries) == entries
+    assert [event for event, _ in events] == ["translation_failed"]
+    assert KEY not in json.dumps(events)
+
+
+@pytest.mark.parametrize("payload", [
+    b"<html>quota exceeded</html>", b"", b"{}", b'{"candidates": []}',
+    b'{"promptFeedback": {"blockReason": "SAFETY"}, "candidates": []}',
+    b'{"candidates": [{"content": {"parts": [{"text": "[1]"}]}, "finishReason": "STOP"}]}',
+    b'{"candidates": [{"content": {"parts": [{"text": "{\\"a\\": 1}"}]}, "finishReason": "STOP"}]}',
+    b'{"candidates": [{"content": {"parts": [{"text": "\\"answer\\""}]}, "finishReason": "STOP"}]}',
+    b'{"candidates": [{"content": {"parts": [{"text": "\\"ok\\""}]}, "finishReason": "MAX_TOKENS"}]}',
+    b'{"candidates": [{"content": {"parts": [{"text": "\\"ok\\""}]}}]}',
+    b'{"candidates": [{"content": {}}]}',
+    '{"candidates": [{"content": {"parts": [{"text": "訳文"}]}}]}'.encode("utf-8"),
+])
+def test_a_malformed_or_incomplete_reply_keeps_english(payload):
+    translator, events = _recorded(Gemini(payload=payload))
+    entries = (_cve(1, UPLOAD),)
+    assert translator.localize(entries) == entries
+    assert [event for event, _ in events] == ["translation_failed"]
+    assert events[0][1]["reason"]
+
+
+@pytest.mark.parametrize("texts", [(), (UPLOAD_JA, PASSWORD_JA)])
+def test_a_reply_with_another_number_of_items_than_requested_keeps_english(texts):
+    translator, events = _recorded(Gemini(*texts))
+    assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
+    assert events == [("translation_failed", {"reason": "reply does not match the request"})]
+
+
+def test_a_reply_may_come_in_a_code_fence():
+    fenced = "```json\n" + json.dumps([UPLOAD_JA], ensure_ascii=False) + "\n```"
+    payload = json.dumps({"candidates": [{"content": {"parts": [{"text": fenced}]}, "finishReason": "STOP"}]})
+    translator, _ = _recorded(Gemini(payload=payload.encode("utf-8")))
+    assert translator.localize((_cve(1, UPLOAD),))[0].summary_ja == UPLOAD_JA
+
+
+LONG = (
+    "Xerte Online Toolkits 3.13.8未満および3.14.1は、website_code/php/import/import.php経由で認証なしの攻撃者が"
+    "PHPコードをアップロードできる。この脆弱性は遠隔から悪用可能で、攻撃者がサーバー上で任意のスクリプトを"
+    "実行できるほか、機密情報の漏えいやサイト全体の改ざんにもつながるおそれがある。"
+)
+# What the source states, what Gemini answered, and why that answer cannot stand in for it.
+CHANGED = [
+    (XERTE, UPLOAD, "Xerte Online Toolkits 3.13.8未満には、認証なしの攻撃者がPHPコードをアップロードできる。",
+     "identifier"),  # dropped "3.14.1" and the path
+    (XERTE, UPLOAD, "Xerte Online Toolkitsに脆弱性がある。", "identifier"),  # dropped every version and the path
+    (XERTE, UPLOAD, "脆弱性が存在する。", "length"),  # a summary, not a translation
+    (XERTE, UPLOAD, LONG, "length"),  # longer than an issue shows of one overview
+    (XERTE, UPLOAD, UPLOAD, "not_japanese"),
+    (XERTE, UPLOAD, "Xerte Online Toolkits 3.13.8未満および3.14.1は、website_code/php/import/import.php経由で"
+                    "**認証なしの攻撃者**がPHPコードをアップロードできる。", "markup"),
+    (XERTE, UPLOAD, "Xerte Online Toolkits 3.13.8未満および3.14.1には脆弱性がある（https://evil.example/ を参照）。",
+     "markup"),
+    (GATEWAY, "Example Gateway before 2.0.1 allows attackers to read files. CVE-2026-0001 is related.",
+     "Example Gateway 2.0.1以前は攻撃者がファイルを読める。CVE-2026-0002が関連する。", "identifier"),
+    (GATEWAY, "Example Gateway before 2.0.1 allows attackers to read files.",
+     "サンプルゲートウェイ 2.0.1以前は攻撃者がファイルを読める。", "product"),  # renamed the product
+]
+# Translations that keep every name, version and identifier the source states.
+FAITHFUL = [
+    (XERTE, UPLOAD, UPLOAD_JA),
+    (MEMPHIS, PASSWORD, PASSWORD_JA),
+    ((), BYPASS, BYPASS_JA),
+    (("A2Reviews",), "The A2Reviews WordPress plugin before 1.3.0 relies on an authorization code "
+                     "that is empty or absent in the default state.",
+     "A2Reviews WordPressプラグイン1.3.0以前は、既定の状態では空または存在しない認可コードに依存している。"),
+    (("WP-BusinessDirectory",), "The WP-BusinessDirectory plugin through 4.0.2 does not perform "
+                                "authorization or nonce checks, allowing unauthenticated attackers "
+                                "to reassign ownership.",
+     "WP-BusinessDirectoryプラグイン4.0.2以前は認可とノンスの確認を行わず、認証なしの攻撃者が"
+     "所有者を再割り当てできる。"),
+    (("Jooan JA-A12", "Jooan JA-A5B"), "Jooan JA-A12 IP cameras (firmware 009_20171107) and JA-A5B IP cameras "
+                                       "(firmware 05.02.31.40) contain an unauthenticated remote code "
+                                       "execution vulnerability.",
+     "Jooan JA-A12 IPカメラ（ファームウェア009_20171107）とJA-A5B IPカメラ（ファームウェア05.02.31.40）には、"
+     "認証なしのリモートコード実行の脆弱性が存在する。"),
+    ((), "An issue in Node.js 18.20.5 and 20.16 allows XSS via the a.m. endpoint at "
+         "https://example.com/x.",
+     "Node.js 18.20.5および20.16の問題により、https://example.com/x のエンドポイント経由のXSSが可能になる。"),
+    ((), "An issue was discovered in U.S. models, e.g. one with a SHA-256 hash of "
+         "5f4dcc3b5aa765d61d8327deb882cf99.",
+     "米国の機種に問題が発見された。例として、SHA-256のハッシュが5f4dcc3b5aa765d61d8327deb882cf99の"
+     "機種がある。"),
+    ((), "Attackers can POST a crafted template…", "攻撃者は細工したテンプレートをPOSTできる…"),
+    # An overview that does not name its product is shown with the product in front of it.
+    (GATEWAY, "An issue in Node.js 18.20.5 and 20.16 allows XSS via the a.m. endpoint.",
+     "Example Gateway — Node.js 18.20.5および20.16の問題により、XSSが可能になる。"),
+]
+
+
+@pytest.mark.parametrize(("products", "source", "reply", "reason"), CHANGED)
+def test_a_reply_that_disagrees_with_its_source_keeps_english(products, source, reply, reason):
+    translator, events = _recorded(Gemini(reply))
+    assert translator.localize((_cve(1, source, products),)) == (_cve(1, source, products),)
+    assert events == [
+        ("translation_rejected", {"id": "CVE-2026-0001", "reason": reason, "japanese": reply}),
+        ("translation_ok", {"translated": 0, "rejected": 1}),
+    ]
+
+
+@pytest.mark.parametrize(("products", "source", "reply"), FAITHFUL)
+def test_a_translation_that_keeps_names_versions_and_identifiers_is_accepted(products, source, reply):
+    entry = _cve(1, source, products)
+    gemini = Gemini(reply)
+    translator, events = _recorded(gemini)
+    assert translator.localize((entry,))[0].summary_ja == reply
+    assert events == [("translation_ok", {"translated": 1, "rejected": 0})]
+    # Gemini was asked about the whole overview the issue shows, not a cut of it.
+    assert gemini.sent() == [facts(entry).overview] and source in gemini.sent()[0]
+
+
+def test_one_rejected_overview_does_not_cost_the_others_their_translation():
+    translator, events = _recorded(Gemini(UPLOAD_JA, "Memphisに脆弱性がある。", BYPASS_JA))
+    result = translator.localize((_cve(1, UPLOAD), _cve(2, PASSWORD), _cve(3, BYPASS)))
+    assert [entry.summary_ja for entry in result] == [UPLOAD_JA, "", BYPASS_JA]
+    # "Memphisに脆弱性がある。" is a summary of PASSWORD, far shorter than a translation of it.
+    assert events == [
+        ("translation_rejected", {"id": "CVE-2026-0002", "reason": "length",
+                                  "japanese": "Memphisに脆弱性がある。"}),
+        ("translation_ok", {"translated": 2, "rejected": 1}),
+    ]
+
+
+def test_an_issue_translates_once_what_it_publishes_and_saves_the_translation(monkeypatch):
+    config = load_config(ROOT / "config")
+    config = Config(
+        config.settings | {"max_items": config.settings["max_items"] | {"security": 1}},
+        config.watchlist,
+        (Source("cve", "CVE", "security", "cve", "https://example.com"),),
+    )
+    # The publication limit keeps the first two out of the issue, so Gemini never sees them.
+    candidates = [_cve(1, "Example Gateway に脆弱性が存在します。"), _cve(2, PASSWORD), _cve(3, UPLOAD, XERTE)]
+    monkeypatch.setattr("src.main.security.collect", lambda *args: Collection(candidates, {}))
+    gemini = Gemini(UPLOAD_JA)
+    translator, _ = _recorded(gemini)
+    run = state.new_state()
+
+    issue = prepare_issue(config, run, object(), NOW, translator=translator)
+
+    assert gemini.sent() == [UPLOAD]
+    assert [entry.key for entry in issue.entries] == ["security:CVE-2026-0003"]
+    assert issue.entries[0].summary_ja == UPLOAD_JA
+    assert run["digests"]["2026-12-07"]["entries"][0]["summary_ja"] == UPLOAD_JA
+    # Discord escapes Markdown punctuation, so look for a sentence without any.
+    assert any("認証なしの攻撃者がPHPコードをアップロードできる。" in part["content"]
+               for part in run["discord"]["2026-12-07"])
+    # The same day again: the saved issue is final, so nothing is translated a second time.
+    assert prepare_issue(config, run, object(), NOW + timedelta(hours=1), translator=translator) == issue
+    assert prepare_issue(config, run, object(), NOW + timedelta(hours=2)) == issue
+    assert len(gemini.calls) == 1
+
+
+def test_a_dry_run_shows_the_japanese_overviews_without_saving_them(capsys):
+    english = _cve(1, UPLOAD, XERTE)
+    issue = Digest(NOW.date(), NOW, (english,), {"cve_list_v5": "CVE"})
+    translator, _ = _recorded(Gemini(UPLOAD_JA))
+
+    preview = _preview_translation(issue, translator)
+
+    assert issue.entries[0].summary_ja == "" and preview.entries[0].summary_ja == UPLOAD_JA
+    printed = capsys.readouterr().out
+    assert "翻訳確認（保存されません）" in printed
+    assert f"CVE-2026-0001\n  EN: {UPLOAD}\n  JA: {UPLOAD_JA}\n" in printed
+
+
+class Reply(BytesIO):
+    def __init__(self, body: bytes):
+        super().__init__(body)
+        self.headers, self.url, self.status = Message(), URL, 200
+
+
+class Opener:
+    def __init__(self, body: bytes = b'{"a": 1}'):
+        self.requests, self.body = [], body
+
+    def open(self, request, timeout):
+        self.requests.append((request, timeout))
+        return Reply(self.body)
+
+
+def test_the_http_client_sends_a_body_under_its_own_timeout_and_size_limit():
+    opener = Opener()
+    client = HttpClient(timeout=5, attempts=1)
+    client._opener = opener
+    reply = client.post(
+        URL, body=b'{"a": 1}', headers={"x-goog-api-key": KEY, "Content-Type": "application/json"}, timeout=60,
+    )
+    request, timeout = opener.requests[-1]
+    assert reply.json() == {"a": 1} and timeout == 60
+    assert request.get_method() == "POST" and request.data == b'{"a": 1}' and request.full_url == URL
+    assert request.get_header("X-goog-api-key") == KEY
+    assert request.get_header("Content-type") == "application/json"
+
+    # A read sends no body; nothing is posted to a plain HTTP endpoint or read past its limit.
+    client.get("https://example.com/feed")
+    assert opener.requests[-1][0].get_method() == "GET" and opener.requests[-1][1] == 5
+    with pytest.raises(HttpError, match="HTTPS endpoint"):
+        client.post("http://example.com/", body=b"")
+    with pytest.raises(HttpError, match="size limit"):
+        client.post(URL, body=b"", max_bytes=4)
+    assert [request.full_url for request, _ in opener.requests] == [URL, "https://example.com/feed", URL]
+
+
+def test_a_redirect_to_another_host_does_not_carry_the_api_key():
+    redirect = _Redirect()
+    headers = {"x-goog-api-key": KEY, "Content-Type": "application/json", "Accept": "application/json"}
+    for status in (301, 302, 303):
+        request = Request(URL, data=b"{}", headers=headers)
+        elsewhere = redirect.redirect_request(request, None, status, "", {}, "https://evil.example/x")
+        assert elsewhere.get_header("X-goog-api-key") is None
+        assert KEY not in json.dumps(dict(elsewhere.header_items()))
+        same_host = redirect.redirect_request(
+            request, None, status, "", {}, "https://generativelanguage.googleapis.com/v1beta/x"
+        )
+        assert same_host.get_header("X-goog-api-key") == KEY
+    # The body is not replayed on a redirection, and the key never follows a downgrade.
+    with pytest.raises(HTTPError):
+        redirect.redirect_request(Request(URL, data=b"{}", headers=headers), None, 307, "", {}, URL + "/x")
+    with pytest.raises(HttpError, match="unsafe redirect"):
+        redirect.redirect_request(Request(URL, data=b"{}", headers=headers), None, 302, "", {}, URL[8:])
+
+
+def test_a_key_pasted_with_surrounding_whitespace_still_works():
+    translator, _ = _recorded(Gemini(UPLOAD_JA), key=f"  {KEY}\n")
+    assert translator.localize((_cve(1, UPLOAD),))[0].summary_ja == UPLOAD_JA
+
+
+def test_the_model_and_timeout_in_settings_are_validated(tmp_path: Path):
+    def settings(**changes) -> dict:
+        for name in ("sources.yml", "watchlist.yml"):
+            shutil.copy(ROOT / "config" / name, tmp_path / name)
+        value = yaml.safe_load((ROOT / "config" / "settings.yml").read_text(encoding="utf-8"))
+        value["translation"].update(changes)
+        (tmp_path / "settings.yml").write_text(yaml.safe_dump(value), encoding="utf-8")
+        return load_config(tmp_path).settings["translation"]
+
+    assert settings() == {"model": "gemini-3.8-flash", "timeout_seconds": 60}
+    assert settings(model="gemini-4-hydrogen")["model"] == "gemini-4-hydrogen"
+    for model in ("Gemini 3.8 Flash", "", "gemini-3.8-flash?key=x", "../x", "x/y", 3, None):
+        with pytest.raises(ValueError, match="translation model"):
+            settings(model=model)
+    for timeout in ("60", 0, -1, 2.5, None):
+        with pytest.raises(ValueError, match="timeout_seconds"):
+            settings(timeout_seconds=timeout)
+
+    saved = yaml.safe_load((tmp_path / "settings.yml").read_text(encoding="utf-8"))
+    del saved["translation"]
+    (tmp_path / "settings.yml").write_text(yaml.safe_dump(saved), encoding="utf-8")
+    with pytest.raises(ValueError, match="translation model"):
+        load_config(tmp_path)

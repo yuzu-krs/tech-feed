@@ -10,6 +10,7 @@ from src.formatters.common import (
     CC_BY,
     FEED_DESCRIPTION,
     FEED_TITLE,
+    TRANSLATION_NOTE,
     clean_text,
     daily_title,
     facts,
@@ -18,6 +19,7 @@ from src.formatters.common import (
     ranking_url,
     safe_url,
     sections,
+    translated,
 )
 from src.models import Benchmark, Digest, Entry
 
@@ -351,7 +353,9 @@ def _credit(entries: tuple[Entry, ...]) -> str:
         elif notice:
             part += f"（{_text(notice)}）"
         parts.append(part)
-    return f'<p class="credit">出典 {"・".join(parts)}</p>'
+    credit = f'<p class="credit">出典 {"・".join(parts)}</p>'
+    # The same section says when Gemini translated its overviews.
+    return credit + (f'<p class="credit">{_text(TRANSLATION_NOTE)}</p>' if translated(entries) else "")
 
 
 def _ranking(benchmark: Benchmark) -> str:

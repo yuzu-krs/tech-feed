@@ -293,6 +293,59 @@ def test_an_overview_collected_at_full_length_still_reads_concisely():
     assert len(opening + middle + tail) > 160 and facts(saved).overview == opening + middle
 
 
+def test_a_translated_overview_reads_the_same_in_the_feed_the_page_and_discord():
+    japanese = _vulnerability(summary_ja="認証なしの攻撃者がファイルを読める脆弱性が存在する。",
+                              aliases=("security:GHSA-23hp-3jrh-7fpw", "security:CVE-2026-0001:kev"))
+    # An overview Gemini could not translate stays English; one it answered is escaped like any upstream text.
+    english = _vulnerability(key="security:CVE-2026-0002", title="CVE-2026-0002",
+                             url="https://www.cve.org/CVERecord?id=CVE-2026-0002")
+    hostile = _vulnerability(key="security:CVE-2026-0003", title="CVE-2026-0003",
+                             url="https://www.cve.org/CVERecord?id=CVE-2026-0003", summary_ja=HOSTILE)
+    digest = _digest((japanese, english, hostile))
+    description = ElementTree.fromstring(rss.render([digest], FEED_URL)).findtext("./channel/item/description")
+    raw = page.render([digest], FEED_URL)
+    page_html = raw.decode("utf-8")
+    markdown = "\n".join(render_chunks(digest))
+    note = "概要の日本語訳はGemini APIによる機械翻訳です。"
+
+    # The Japanese overview follows the CVE ID, which still links to the record, in every format.
+    translated = "：Example Gateway — 認証なしの攻撃者がファイルを読める脆弱性が存在する。"
+    kev = "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-0001"
+    assert (
+        f'<li><a href="{RECORD}">CVE-2026-0001</a>{translated}（CVSS 9.8 Critical、<a href="{kev}">CISA KEV 登録済み</a>）'
+        "<br>CVSS v3.1・Example CNA｜CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+        '｜<a href="https://github.com/advisories/GHSA-23hp-3jrh-7fpw">GitHub Advisory</a></li>' in description
+    )
+    assert (
+        f'<a href="{RECORD}" rel="noopener noreferrer">CVE-2026-0001</a>{translated}</span>'
+        '<span class="badge sev-critical">CVSS 9.8 Critical</span>'
+        f'<a class="badge kev" href="{kev}" rel="noopener noreferrer">CISA KEV 登録済み</a></p>' in page_html
+    )
+    assert f"・[CVE-2026-0001]({RECORD}){translated}（CVSS 9.8 Critical、" in markdown
+    assert "RCE &lt;in&gt; the &amp; gateway" in description and "RCE &lt;in&gt; the &amp; gateway" in page_html
+    assert "RCE \\<in\\> the & gateway" in markdown
+    assert description.count(note) == 1 and page_html.count(note) == 1 and markdown.count(note) == 1
+    assert f"<p>{note}</p>" in description and f'<p class="credit">{note}</p>' in page_html
+    assert markdown.count("CISA KEV 登録済み") == 1 and "CC BY 4.0" in markdown and "FIRST" in markdown
+    assert (
+        f"[CISA KEV 登録済み]({kev})"
+        "）\n　CVSS v3.1・Example CNA｜CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+        "｜[GitHub Advisory](https://github.com/advisories/GHSA-23hp-3jrh-7fpw)"
+        f"\n・[CVE-2026-0002](https://www.cve.org/CVERecord?id=CVE-2026-0002)：Example Gateway — "
+        "RCE \\<in\\> the & gateway（CVSS 9.8 Critical）" in markdown
+    )
+    assert markdown.endswith("）。概要の日本語訳はGemini APIによる機械翻訳です。")
+    assert all(markup not in output for output in (description, page_html) for markup in RAW_MARKUP)
+    document = Document(raw)
+    assert document.errors == [] and document.stack == []
+
+    # Without a translation, nothing claims one.
+    plain = _digest((_vulnerability(), english))
+    assert note not in rss.render([plain], FEED_URL).decode("utf-8")
+    assert note not in page.render([plain], FEED_URL).decode("utf-8")
+    assert note not in "\n".join(render_chunks(plain))
+
+
 def test_an_issue_saved_with_a_single_ranking_still_opens():
     legacy = {
         "day": "2026-12-05", "published_at": NOW.isoformat(), "entries": [], "source_names": {},
