@@ -75,7 +75,7 @@ NEGATED = re.compile(r"ない|せず|ずに|ません")
 
 @pytest.mark.skipif(not os.environ.get(translation.KEY_VARIABLE), reason="GEMINI_API_KEY is not set")
 def test_real_statements_keep_their_meaning():
-    settings = load_config(ROOT / "config")["settings"]
+    settings = load_config(ROOT / "config").settings
     events = []
     translator = translation.Translator(
         HttpClient(
@@ -97,12 +97,15 @@ def test_real_statements_keep_their_meaning():
     localized = translator.localize(entries)
 
     refused = {fields["id"]: fields["reason"] for event, fields in events if event == "translation_rejected"}
+    # Why a whole request failed, when one did.
+    outcome = "; ".join(f"{fields['model']}: {fields['reason']}" for event, fields in events
+                        if event in {"translation_retry", "translation_failed"})
     problems = []
     for (cve, statement, expected), source, entry in zip(STATEMENTS, asked, localized):
         japanese = entry.summary_ja
-        print(f"\n{cve}\n  EN: {source}\n  JA: {japanese or '(not translated: ' + refused[cve] + ')'}")
+        print(f"\n{cve}\n  EN: {source}\n  JA: {japanese or '(not translated: ' + refused.get(cve, outcome) + ')'}")
         if not japanese:
-            problems.append(f"{cve} was not translated: {refused[cve]}")
+            problems.append(f"{cve} was not translated: {refused.get(cve, outcome)}")
         elif source == statement:  # a cut statement cannot be held to every word of the whole
             for group in expected:
                 if not any(word in japanese for word in group):
