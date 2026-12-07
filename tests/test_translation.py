@@ -1,6 +1,7 @@
 """Gemini translation of Security News: what is sent, what is kept, and when English stays."""
 
 import argparse
+import itertools
 import json
 import shutil
 from dataclasses import replace
@@ -83,17 +84,26 @@ class Gemini:
         return json.loads(json.loads(self.calls[-1]["body"])["contents"][0]["parts"][0]["text"])
 
 
-def _recorded(gemini: Gemini, key: str = KEY, models: tuple[str, ...] = (MODEL,)):
+def _recorded(
+    gemini: Gemini, key: str = KEY, models: tuple[str, ...] = (MODEL,), pauses: list | None = None
+):
+    """A translator that records its log lines and, when asked for, the pauses it asks for."""
     events = []
     return translation.Translator(
         gemini, key=key, models=models, timeout=60,
         log=lambda event, **fields: events.append((event, fields)),
+        sleep=pauses.append if pauses is not None else lambda seconds: None,
     ), events
 
 
 def _report(events: list) -> list:
     """The outcome of a request; each translation it accepted is reported on its own."""
     return [event for event in events if event[0] != "translation_item"]
+
+
+def _outcome(events: list) -> list:
+    """What came of asking, without the turns each model had."""
+    return [event for event in events if event[0] not in {"translation_item", "translation_unanswered"}]
 
 
 def _cve(number: int, summary: str, products: tuple[str, ...] = ()) -> Entry:
@@ -175,15 +185,23 @@ def test_the_key_comes_from_the_environment_and_no_log_shows_it(monkeypatch, cap
     assert KEY not in logged
 
 
-@pytest.mark.parametrize("error", [
-    HttpError("HTTP 400", status=400), HttpError("HTTP 403", status=403), HttpError("HTTP 429", status=429),
-    HttpError("HTTP 503", status=503), HttpError("HTTP read failed (URLError)"), OSError("connection reset"),
+@pytest.mark.parametrize(("error", "requests"), [
+    (HttpError("HTTP 400", status=400), 1), (HttpError("HTTP 403", status=403), 1),
+    (HttpError("HTTP 429", status=429), translation.MAX_ROUNDS),
+    (HttpError("HTTP 503", status=503), translation.MAX_ROUNDS),
+    (HttpError("HTTP read failed (URLError)"), translation.MAX_ROUNDS),
+    (OSError("connection reset"), 1),
 ])
-def test_an_api_error_keeps_every_english_overview(error):
-    translator, events = _recorded(Gemini(error=error))
+def test_an_api_error_keeps_every_english_overview(error, requests):
+    gemini = Gemini(error=error)
+    pauses = []
+    translator, events = _recorded(gemini, pauses=pauses)
     entries = (_cve(1, UPLOAD), _cve(2, PASSWORD))
     assert translator.localize(entries) == entries
-    assert [event for event, _ in events] == ["translation_failed"]
+    # A refused key or request is not worth asking twice. A busy or unreachable
+    # service is asked again after a pause, until the rounds run out.
+    assert len(gemini.calls) == requests and len(pauses) == requests - 1
+    assert _report(events)[-1][0] == "translation_failed"
     assert KEY not in json.dumps(events)
 
 
@@ -193,18 +211,19 @@ def test_the_log_names_what_the_api_reported_and_never_the_key():
     }}).encode("utf-8")
     translator, events = _recorded(Gemini(error=HttpError("HTTP 503", status=503, body=explanation)))
     assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
+    refused = "HTTP 503 UNAVAILABLE The model is overloaded. Key ***."
     assert _report(events) == [
-        ("translation_failed", {"model": MODEL,
-                              "reason": "HTTP 503 UNAVAILABLE The model is overloaded. Key ***."}),
-    ]
+        ("translation_unanswered", {"model": MODEL, "reason": refused}),
+    ] * translation.MAX_ROUNDS + [("translation_failed", {"reason": refused})]
     # Any other error document is named by its opening words.
-    for body, reason in ((b"", "HTTP 503"), (b"<html>Service Unavailable</html>",
-                          "HTTP 503 <html>Service Unavailable</html>"),
-                         (b'{"error": "busy"}', 'HTTP 503 {"error": "busy"}'),
-                         (b'[]', "HTTP 503 []")):
-        translator, events = _recorded(Gemini(error=HttpError("HTTP 503", status=503, body=body)))
+    for body, reason in ((b"", "HTTP 400"), (b"<html>Bad Request</html>",
+                          "HTTP 400 <html>Bad Request</html>"),
+                         (b'{"error": "busy"}', 'HTTP 400 {"error": "busy"}'),
+                         (b'[]', "HTTP 400 []")):
+        translator, events = _recorded(Gemini(error=HttpError("HTTP 400", status=400, body=body)))
         translator.localize((_cve(1, UPLOAD),))
-        assert _report(events) == [("translation_failed", {"model": MODEL, "reason": reason})]
+        assert _report(events) == [("translation_unanswered", {"model": MODEL, "reason": reason}),
+                                   ("translation_failed", {"reason": reason})]
 
 
 @pytest.mark.parametrize("payload", [
@@ -222,15 +241,19 @@ def test_a_malformed_or_incomplete_reply_keeps_english(payload):
     translator, events = _recorded(Gemini(payload=payload))
     entries = (_cve(1, UPLOAD),)
     assert translator.localize(entries) == entries
-    assert [event for event, _ in events] == ["translation_failed"]
-    assert events[0][1]["reason"]
+    # A reply that came back whole but cannot be read is not worth asking for twice.
+    assert [event for event, _ in events] == ["translation_unanswered", "translation_failed"]
+    assert events[0][1]["model"] == MODEL and events[0][1]["reason"] == events[1][1]["reason"]
 
 
 @pytest.mark.parametrize("texts", [(), (UPLOAD_JA, PASSWORD_JA)])
 def test_a_reply_with_another_number_of_items_than_requested_keeps_english(texts):
     translator, events = _recorded(Gemini(*texts))
     assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
-    assert _report(events) == [("translation_failed", {"model": MODEL, "reason": "reply does not match the request"})]
+    assert _report(events) == [
+        ("translation_unanswered", {"model": MODEL, "reason": "reply does not match the request"}),
+        ("translation_failed", {"reason": "reply does not match the request"}),
+    ]
 
 
 def test_a_reply_may_come_in_a_code_fence():
@@ -561,29 +584,72 @@ def test_a_key_pasted_with_surrounding_whitespace_still_works():
     assert translator.localize((_cve(1, UPLOAD),))[0].summary_ja == UPLOAD_JA
 
 
+CROWDED = HttpError("HTTP 503", status=503, body=b'{"error": {"status": "UNAVAILABLE"}}')
+
+
 def test_the_next_model_is_asked_when_one_does_not_answer():
-    overloaded = HttpError("HTTP 503", status=503, body=b'{"error": {"status": "UNAVAILABLE"}}')
-    replies = {URL: Gemini(error=overloaded), URL.replace(MODEL, LITE): Gemini(UPLOAD_JA)}
+    replies = {URL: Gemini(error=CROWDED), URL.replace(MODEL, LITE): Gemini(UPLOAD_JA)}
 
     class Switchboard:
         def post(self, url, **kwargs) -> Response:
             return replies[url].post(url, **kwargs)
 
-    gemini = Switchboard()
-    translator, events = _recorded(gemini, models=(MODEL, LITE))
+    translator, events = _recorded(Switchboard(), models=(MODEL, LITE))
 
     assert translator.localize((_cve(1, UPLOAD),))[0].summary_ja == UPLOAD_JA
     assert [call["url"] for call in replies[URL].calls] == [URL]
     assert replies[URL.replace(MODEL, LITE)].sent() == [UPLOAD]
     assert _report(events) == [
-        ("translation_retry", {"model": MODEL, "reason": "HTTP 503 UNAVAILABLE"}),
+        ("translation_unanswered", {"model": MODEL, "reason": "HTTP 503 UNAVAILABLE"}),
         ("translation_ok", {"model": LITE, "translated": 1, "rejected": 0}),
     ]
-    # Every model gets one turn; the last one's failure is the one reported as the translation's.
-    translator, events = _recorded(Gemini(error=overloaded), models=(MODEL, LITE, "gemini-4-hydrogen"))
+
+
+def test_a_busy_service_is_asked_again_in_later_rounds_until_the_time_runs_out():
+    turns = (MODEL, LITE, "gemini-4-hydrogen")
+    pauses = []
+    translator, events = _recorded(Gemini(error=CROWDED), models=turns, pauses=pauses)
+
     assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
-    assert [event for event, _ in events] == ["translation_retry", "translation_retry", "translation_failed"]
-    assert events[-1][1] == {"model": "gemini-4-hydrogen", "reason": "HTTP 503 UNAVAILABLE"}
+
+    # Every model gets a turn in each round, and a round follows a round after a longer pause each time.
+    asked = [fields["model"] for event, fields in events if event == "translation_unanswered"]
+    assert asked == list(turns) * translation.MAX_ROUNDS
+    assert pauses == [translation.WAIT_SECONDS * number for number in range(1, translation.MAX_ROUNDS)]
+    assert _report(events)[-1] == ("translation_failed", {"reason": "HTTP 503 UNAVAILABLE"})
+
+
+def test_a_service_that_answers_in_a_later_round_ends_the_asking():
+    class Later(Gemini):
+        def post(self, url, **kwargs) -> Response:
+            self.calls.append(url)
+            if len(self.calls) <= 2:  # busy for both models in the first round
+                raise CROWDED
+            return super().post(url, **kwargs)
+
+    gemini = Later(UPLOAD_JA)
+    pauses = []
+    translator, events = _recorded(gemini, models=(MODEL, LITE), pauses=pauses)
+    assert translator.localize((_cve(1, UPLOAD),))[0].summary_ja == UPLOAD_JA
+    assert pauses == [translation.WAIT_SECONDS]
+    assert _report(events) == [
+        ("translation_unanswered", {"model": MODEL, "reason": "HTTP 503 UNAVAILABLE"}),
+        ("translation_unanswered", {"model": LITE, "reason": "HTTP 503 UNAVAILABLE"}),
+        ("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0}),
+    ]
+
+
+def test_asking_stops_when_the_time_budget_is_spent(monkeypatch):
+    clock = itertools.count(0, 200)  # every look at the clock is 200 seconds later than the last
+    monkeypatch.setattr(translation, "_clock", lambda: next(clock))
+    gemini = Gemini(error=CROWDED)
+    pauses = []
+    translator, events = _recorded(gemini, pauses=pauses)
+    assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
+    # The first turn used most of the budget, so the pause a second round needs would overrun it.
+    assert len(gemini.calls) == 1 and pauses == []
+    assert _report(events) == [("translation_unanswered", {"model": MODEL, "reason": "HTTP 503 UNAVAILABLE"}),
+                               ("translation_failed", {"reason": "HTTP 503 UNAVAILABLE"})]
 
 
 def test_the_models_and_timeout_in_settings_are_validated(tmp_path: Path):
@@ -595,7 +661,8 @@ def test_the_models_and_timeout_in_settings_are_validated(tmp_path: Path):
         (tmp_path / "settings.yml").write_text(yaml.safe_dump(value), encoding="utf-8")
         return load_config(tmp_path).settings["translation"]
 
-    assert settings() == {"models": [LITE, MODEL], "timeout_seconds": 60}
+    default = settings()
+    assert default["timeout_seconds"] == 60 and len(set(default["models"])) == len(default["models"])
     assert settings(models=["gemini-4-hydrogen"])["models"] == ["gemini-4-hydrogen"]
     for models in ([], "gemini-3.8-flash", [MODEL, MODEL], None, ["Gemini 3.8 Flash"], [""],
                    ["gemini-3.8-flash?key=x"], ["../x"], ["x/y"], [3], [None]):

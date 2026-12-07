@@ -8,6 +8,7 @@ carry the original's product names, versions and identifiers.
 
 import json
 import re
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
@@ -23,6 +24,13 @@ KEY_HEADER = "x-goog-api-key"
 # and their reasoning counts as output.
 MAX_OUTPUT_TOKENS = 8192
 MAX_RESPONSE_BYTES = 256 * 1024
+# Free-tier capacity comes and goes (HTTP 503, "high demand"), so the models
+# are asked again after a pause, until the rounds or the time run out.
+MAX_ROUNDS = 4
+WAIT_SECONDS = 20
+BUDGET_SECONDS = 300
+_CROWDED = frozenset({408, 429, 500, 502, 503, 504})
+_clock = time.monotonic
 INSTRUCTIONS = """\
 あなたは脆弱性情報の英日翻訳者です。利用者から JSON の配列で英語の脆弱性の概要が渡されます。
 配列の各要素を日本語に翻訳し、同じ要素数・同じ順序の JSON の文字列配列だけを返してください。
@@ -165,6 +173,11 @@ def _texts(payload: object) -> list[str]:
     return value
 
 
+def _transient(exc: Exception) -> bool:
+    """Whether asking again may end differently: the service was busy or could not be reached."""
+    return isinstance(exc, HttpError) and (exc.status is None or exc.status in _CROWDED)
+
+
 class Translator:
     """Translates through the shared HTTP client. The API key travels in a request header only."""
 
@@ -176,18 +189,20 @@ class Translator:
         models: Sequence[str],
         timeout: float,
         log: Callable[..., None] = _quiet,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._client = client
         self._key = key.strip()
         self._models = tuple(models)
         self._timeout = timeout
         self._log = log
+        self._sleep = sleep
 
     def localize(self, entries: Sequence[Entry]) -> tuple[Entry, ...]:
         """Japanese overviews for the security entries; every other entry passes through.
 
-        An overview already in Japanese is used as it is. One request to the
-        first model that answers carries all the overviews, and an entry whose
+        An overview already in Japanese is used as it is. One request carries
+        all the overviews, to the first model that answers; an entry whose
         overview was not translated keeps its English one.
         """
         sources = [_source(entry) for entry in entries]
@@ -199,19 +214,37 @@ class Translator:
             self._log("translation_skipped", reason="no_key")
             return tuple(entries)
         asked = [sources[index] for index in wanted]
-        for last, model in enumerate(self._models):
-            try:
-                replies = self._ask(model, asked)
-                if len(replies) != len(asked):
-                    raise ValueError("reply does not match the request")
-                break
-            except Exception as exc:  # Translating is optional: no failure may stop the issue.
-                # Free-tier capacity varies by model and by hour: the next model gets a turn.
-                self._log("translation_retry" if last + 1 < len(self._models) else "translation_failed",
-                          model=model, reason=_reason(exc, self._key))
-        else:
-            return tuple(entries)
+        deadline = _clock() + BUDGET_SECONDS
+        reason, round_number = "out of time", 0
+        while True:
+            round_number += 1
+            crowded = False
+            for model in self._models:
+                if _clock() > deadline:
+                    reason = "out of time"
+                    break
+                try:
+                    replies = self._ask(model, asked)
+                    if len(replies) != len(asked):
+                        raise ValueError("reply does not match the request")
+                except Exception as exc:  # Translating is optional: no failure may stop the issue.
+                    # Free-tier capacity varies by model and by hour: the next model gets a turn,
+                    # and when the service was merely busy, so does this one in a later round.
+                    crowded = crowded or _transient(exc)
+                    reason = _reason(exc, self._key)
+                    self._log("translation_unanswered", model=model, reason=reason)
+                    continue
+                return self._accepted(entries, sources, wanted, replies, model)
+            wait = WAIT_SECONDS * round_number
+            if not crowded or round_number == MAX_ROUNDS or _clock() + wait > deadline:
+                self._log("translation_failed", reason=reason)
+                return tuple(entries)
+            self._sleep(wait)
 
+    def _accepted(
+        self, entries: Sequence[Entry], sources: list[str], wanted: list[int], replies: list[str], model: str
+    ) -> tuple[Entry, ...]:
+        """The entries with every reply that can stand in for its source, in Japanese."""
         localized = list(entries)
         rejected = 0
         for index, reply in zip(wanted, replies):
