@@ -38,6 +38,7 @@ INSTRUCTIONS = """\
 - 各要素は原文の内容だけを訳します。説明、訳注、前置き、まとめは書かない。原文にない情報を補足・推測せず、原文の情報を省略・要約しない。
 - 認証の要否（認証なし、認証が必要 など）、攻撃の成立条件（ネットワーク経由、ローカルでの操作、特定の設定が必要 など）、対象バージョン、影響の内容を正確に訳す。「〜ない」「〜しない」「〜できない」という否定は否定のまま訳す。
 - authentication（認証）と authorization（認可）を区別する。unauthenticated は「認証なしの」「未認証の」、unauthorized は「認可されていない」「権限のない」と訳す。
+- 脆弱性の種類と攻撃者は次の語で訳す: remote code execution はリモートコード実行、remote attacker はリモートの攻撃者、privilege escalation は権限昇格、authentication bypass は認証バイパス、denial of service はサービス拒否（DoS）、SQL injection は SQL インジェクション、cross-site scripting はクロスサイトスクリプティング、path traversal はパストラバーサル、information disclosure は情報漏洩。
 - 製品名・ベンダー名・CVE 番号・バージョン番号・ファイル名・パス・関数名・定数名などの固有名詞と識別子は原文の表記のまま残す。RCE、XSS、SQL、API などの略語もそのまま使う。
 - 文体は「〜される」「〜おそれがある」のようないい切る報告調で、簡潔に書く。改行は入れず、1 つの段落にする。
 - 原文が「…」で終わる途中の文なら、訳も途中で「…」で終え、続きを作らない。
