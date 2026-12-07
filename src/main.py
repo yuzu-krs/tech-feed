@@ -30,6 +30,7 @@ PUBLISHED_FILES = ("feed.xml", "index.html")
 COLLECTORS = {"news": news.collect, "models": ai_models.collect, "releases": releases.collect}
 SOURCE_ERRORS = (HttpError, OSError, ValueError, KeyError, TypeError, ParseError)
 SECURITY_EVENT_SUFFIXES = (":kev", ":active", ":critical")
+_PUBLISHED_GUID = re.compile(r"<guid[^>]*>urn:tech-feed:daily:(\d{4}-\d{2}-\d{2})</guid>")
 
 
 def _log(event: str, **fields: object) -> None:
@@ -266,11 +267,22 @@ def _git(*args: str) -> None:
 
 
 def _fingerprint(chunks) -> str:
-    """Identify the published feed and page together: a deploy must follow a change to either."""
+    """Identify content by a hash of its parts in order."""
     digest = hashlib.sha256()
     for chunk in chunks:
         digest.update(chunk)
     return digest.hexdigest()
+
+
+def _published_hash() -> str:
+    """Identify the published feed and page together: a deploy must follow a change to either."""
+    return _fingerprint((ROOT / "docs" / name).read_bytes() for name in PUBLISHED_FILES)
+
+
+def _published_days() -> list[str]:
+    """The delivery days that the published feed names, which is the newest issue alone."""
+    feed = ROOT / "docs" / "feed.xml"
+    return _PUBLISHED_GUID.findall(feed.read_text(encoding="utf-8")) if feed.exists() else []
 
 
 def _commit_state() -> None:
@@ -321,9 +333,7 @@ def _prepare(args: argparse.Namespace) -> int:
     if args.republish and issue is not None:
         issue = republish(run_state, issue, now)
     _prune(run_state, today, config.settings["retention_days"])
-    digests = [storage.digest_from_record(value) for value in run_state["digests"].values()]
-    rendered = rss.render(digests, config.settings["feed_url"])
-    html = page.render(digests, config.settings["feed_url"])
+    publication = _publication(issue, config.settings["feed_url"])
     if args.dry_run:
         if issue is not None:
             if saved and fresh.get("security"):
@@ -335,17 +345,35 @@ def _prepare(args: argparse.Namespace) -> int:
                 part for part in (_translations(events), "\n".join(render_chunks(issue))) if part
             )
             print(preview)
-        _log("dry_run", rss_bytes=len(rendered), page_bytes=len(html), items=len(digests))
+        _log("dry_run", published=publication is not None, items=int(issue is not None),
+             published_bytes=sum(map(len, publication.values())) if publication else 0)
         return 0
-    storage.write_if_changed(ROOT / "docs" / "feed.xml", rendered)
-    storage.write_if_changed(ROOT / "docs" / "index.html", html)
+    if publication is None:
+        _log("publication_kept", reason="no_daily_issue")
+    else:
+        storage.replace_all(publication)
     storage.save(ROOT / "data" / "state.json", run_state)
-    feed_hash = _fingerprint((rendered, html))
+    feed_hash = _published_hash()
     _workflow_output({
         "feed_hash": feed_hash,
         "deploy": str(feed_hash != run_state["rss"].get("deployed_sha256")).lower(),
     })
     return 0
+
+
+def _publication(issue: Digest | None, feed_url: str) -> dict[Path, bytes] | None:
+    """The feed and the page to publish: today's issue alone, or None to keep what is published.
+
+    A day that produced no issue leaves the last good publication as it is. Only
+    before anything was published do an empty feed and an empty page go out, so
+    that the feed's address answers.
+    """
+    if issue is None and all((ROOT / "docs" / name).exists() for name in PUBLISHED_FILES):
+        return None
+    return {
+        ROOT / "docs" / "feed.xml": rss.render(issue, feed_url),
+        ROOT / "docs" / "index.html": page.render(issue, feed_url),
+    }
 
 
 def _resolve_discord(run_state: dict, part_id: str, outcome: str) -> None:
@@ -406,14 +434,12 @@ def _finish(args: argparse.Namespace) -> int:
             _commit_state()
 
     if args.published_hash:
-        current_hash = _fingerprint(
-            (ROOT / "docs" / name).read_bytes() for name in PUBLISHED_FILES
-        )
-        if args.published_hash == current_hash:
-            run_state["rss"]["deployed_sha256"] = current_hash
-            run_state["rss"]["published_days"] = sorted(run_state["digests"])
+        if args.published_hash == _published_hash():
+            days = _published_days()
+            run_state["rss"]["deployed_sha256"] = args.published_hash
+            run_state["rss"]["published_days"] = days
             persist()
-            _log("rss_published", days=len(run_state["digests"]))
+            _log("rss_published", days=days)
         else:
             _log("rss_receipt_stale")
     if args.discord_resolution != "none":

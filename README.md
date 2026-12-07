@@ -2,7 +2,7 @@
 
 毎朝7:00（日本時間）にテック情報をまとめる、広告なしの日次リンク集です。GitHub Pagesで公開するRSSを、個人のDiscordや会社のMicrosoft Teamsでも利用できます。
 
-**[ニュース一覧を開く](https://yuzu-krs.github.io/tech-feed/)** · **[RSSを購読する](https://yuzu-krs.github.io/tech-feed/feed.xml)**
+**[最新の日次号を開く](https://yuzu-krs.github.io/tech-feed/)** · **[RSSを購読する](https://yuzu-krs.github.io/tech-feed/feed.xml)**
 
 | カテゴリ | 内容 | 最大件数 |
 | --- | --- | ---: |
@@ -14,13 +14,15 @@
 
 通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは「Zenn: 記事タイトル」のように情報源名を先頭に置き、タイトルは原文のままです。AI Benchmark DailyはText・WebDev・Text-to-Imageを毎日取得し、それぞれの総合1〜5位の順位、正式なモデル名、データ公開日と出典を掲載します。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID：概要」の1項目で示します。概要は情報源自身の説明で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。情報源が日本語で書いた概要はそのまま掲載し、英語の概要はGemini APIで日本語に翻訳して掲載します（最大160文字）。翻訳できなかった項目は英語の原文を表示します。あわせてCVSS（基本値・バージョン・提供元・ベクトル）とCISA KEVへの登録の有無を表示します。CVSSはバージョンをまたいで比較せず、最も新しいバージョンの評価を採用します。情報源が提供していない項目は表示しません。 [情報源の利用条件](SOURCES.md)
 
-ブラウザで [公開ページ](https://yuzu-krs.github.io/tech-feed/) を開くと、購読用URL（コピーボタンつき）と日次号の一覧が表示されます。最新号は展開され、過去の号は日付ごとに折りたたまれます。危険度はCVSSに応じて色分けします。外部ライブラリやCDNは使わず、JavaScriptはコピーボタンだけです。ページはRSSと同じ日次号から生成する静的なHTMLです。
+RSSと公開ページには最新の日次号だけを掲載し、毎日の配信で前の内容を上書きします。RSSの購読URLは変わらず、各日次号のGUIDは配信日ごとに異なるので、購読者は同じ日次号を2度受け取りません。ブラウザで [公開ページ](https://yuzu-krs.github.io/tech-feed/) を開くと、購読用URL（コピーボタンつき）と最新の日次号が表示されます。過去号の一覧や日付の移動はありません。危険度はCVSSに応じて色分けします。外部ライブラリやCDNは使わず、JavaScriptはコピーボタンだけです。ページはRSSと同じ日次号から生成する静的なHTMLです。
 
 ## 構成
 
 PythonがYAML設定を読み、情報源ごとの取得位置、モデルID、日次号、配信結果をGit上の [data/state.json](data/state.json) に保存します。Actionsが生成した [docs/feed.xml](docs/feed.xml) と [docs/index.html](docs/index.html) をGitHub Pagesで公開し、同じ日次号をDiscordにも送ります。
 
-- 日次号は日本時間で1日1件です。RSSには直近30暦日分を保持し、同日再実行では確定した内容で未完了の配信を再開します。
+- 日次号は日本時間で1日1件です。RSSと公開ページにはその日の日次号だけを掲載し、同日再実行では確定した内容で未完了の配信を再開します。
+- 当日の日次号ができなかったときは、公開済みの前回の内容をそのまま残します。収集や生成で失敗したときも、公開済みのファイルは書き換わりません。
+- 配信済みの日次号と記事、配信結果は30日分を [data/state.json](data/state.json) に保持し、重複配信の防止に使います。公開されるのは最新の日次号だけです。
 - モデルと既存KEVの初回取得は比較の起点です。AI News、通常の脆弱性情報、リリースの初回は直近24時間が対象です。上限で選外になった候補は当日限りです。
 - 取得位置は情報源ごとに保存します。CVEの個別取得失敗は再取得用に残します。有限のRSS・Atomに残っていない記事は復元できません。
 - Security Newsの日本語訳は、その日の日次号を採用した時点のものを日次号とともに保存し、同じ日の再実行では翻訳し直しません。
@@ -62,7 +64,7 @@ Security Newsに掲載する脆弱性のうち、英語で書かれた概要（�
 1. 会社のPower Automateで自動化したクラウドフローを作り、RSSの **フィード項目が公開されたとき / When a feed item is published** を選びます。公開RSSのURLを指定し、取得判定に **PublishDate** を選びます。
 2. Teamsの **チャットまたはチャネルでメッセージを投稿する / Post a message in a chat or channel** を追加し、投稿先を設定します。
 3. 投稿にRSSの **Feed title** と **Feed summary** を渡します。Feed summaryには元記事へのリンクを含むHTMLが入ります。
-4. 新しい日次号で実行履歴とTeams上のリンクを確認します。RSSトリガーの最短ポーリング間隔は30分です。接続情報は会社テナント内で管理します。 [RSSコネクタ](https://learn.microsoft.com/en-us/connectors/rss/) [Teamsでの投稿手順](https://learn.microsoft.com/en-us/power-automate/teams/send-a-message-in-teams)
+4. 新しい日次号で実行履歴とTeams上のリンクを確認します。RSSには最新の日次号だけが入り、GUIDは配信日ごとに変わるので、新しい日次号が公開されるたびにフローが動きます。RSSトリガーの最短ポーリング間隔は30分です。接続情報は会社テナント内で管理します。 [RSSコネクタ](https://learn.microsoft.com/en-us/connectors/rss/) [Teamsでの投稿手順](https://learn.microsoft.com/en-us/power-automate/teams/send-a-message-in-teams)
 
 ## ローカル実行
 
@@ -91,6 +93,7 @@ Gemini APIへの接続もドライランで確認できます。当日の日次�
 ## トラブルシューティング
 
 - **一部の欄が空** — Actionsの `source_failed` と `source_incomplete` を確認します。他の情報源は処理を続けます。
+- **前日の日次号が表示されたままである** — 当日の日次号がまだできていないときは、前回の公開内容がそのまま残ります。Actionsのログに `no_daily_issue`（掲載する項目がなかった）と `publication_kept` が出ています。日次号はできているのに古い場合は **Pagesが更新されない** を確認します。
 - **Security Newsが英語のまま** — Actionsのログを確認します。`translation_skipped`（`no_key` はシークレット未登録）は何も送っていません。`translation_unanswered` はモデルが応答しなかったことで、`HTTP 503` は無料枠の混雑、`HTTP 400` はキーやモデル名の誤り、`HTTP 429` は無料枠の上限です。`translation_rejected` は応答が原文の製品名・バージョン・CVE番号などを保持していなかったことです。翻訳できなかった項目は英語の原文で配信され、他のカテゴリへの影響はありません。手動実行の **dry_run** で翻訳結果を確認できます。
 - **Pagesが更新されない** — Pagesの公開元、**pages** ジョブ、既定ブランチへの生成ファイルの保存を確認します。手動実行で確定済みのRSSの公開を再試行できます。
 - **ページが更新されない・真っ白** — `feed.xml` と `index.html` の両方がPagesで公開されているか確認します。ページ自身は外部スクリプトを読み込みません。ブラウザの開発者ツールにContent Security Policyのエラーが出る場合、ページの外から読み込まれるものがブロックされています。

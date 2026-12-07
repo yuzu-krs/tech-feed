@@ -1,4 +1,4 @@
-"""The static news page for GitHub Pages, rendered from the same digests as the feed."""
+"""The static page for GitHub Pages: the newest daily issue, rendered from the same digest as the feed."""
 
 import base64
 import hashlib
@@ -24,7 +24,9 @@ from src.formatters.common import (
 from src.models import Benchmark, Digest, Entry
 
 WEEKDAYS = "月火水木金土日"
-# The only script on the page: copy the feed URL and open the issue a link points into.
+NOTHING_YET = "まだ配信された日次号はありません。"
+NOTHING_LISTED = "この日の掲載項目はありません。"
+# The only script on the page: copy the feed URL.
 SCRIPT = """\
 (function () {
   "use strict";
@@ -51,10 +53,6 @@ SCRIPT = """\
   }
   if (feed) {
     feed.addEventListener("focus", function (event) { event.currentTarget.select(); });
-  }
-  var target = location.hash && document.getElementById(location.hash.slice(1));
-  for (var node = target; node; node = node.parentNode) {
-    if (node.tagName === "DETAILS") { node.open = true; }
   }
 })();
 """
@@ -186,42 +184,31 @@ a { color: var(--accent); text-underline-offset: 0.15em; }
 }
 .button.secondary { background: transparent; color: var(--accent); }
 .button:hover { filter: brightness(1.1); }
-.days { margin-top: 1rem; }
-.days h2 { margin: 0 0 0.5rem; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
-.days ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.days a {
-  display: block;
-  padding: 0.25rem 0.65rem;
-  background: var(--card);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 0.85rem;
-  text-decoration: none;
-  font-variant-numeric: tabular-nums;
-}
-.days a:hover { color: var(--accent); border-color: var(--accent); }
-.issues { padding: 1.25rem 0 1.5rem; display: grid; gap: 0.9rem; }
+.issues { padding: 1.25rem 0 1.5rem; }
 .issue { background: var(--card); border: 1px solid var(--line); border-radius: 0.8rem; }
-.issue summary {
+.issue-title {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.2rem 1rem;
+  margin: 0;
   padding: 1rem 1.25rem;
-  cursor: pointer;
-  list-style: none;
+  font-size: 1.05rem;
+  font-weight: 700;
 }
-.issue summary::-webkit-details-marker { display: none; }
-.issue-title { font-size: 1.05rem; font-weight: 700; }
-.issue-title::before { content: "▸"; display: inline-block; color: var(--muted); }
-.issue[open] .issue-title::before { transform: rotate(90deg); }
-.issue-title::before, .issue[open] .issue-title::before { transition: transform 0.15s; }
-.issue-meta { margin-left: auto; font-size: 0.85rem; color: var(--muted); }
+.issue-meta { margin-left: auto; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
 .issue-body { padding: 0.25rem 1.25rem 1.25rem; border-top: 1px solid var(--line); }
+.empty {
+  margin: 0;
+  padding: 1.5rem 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  color: var(--muted);
+}
 .section { margin-top: 1.4rem; }
 .section:first-child { margin-top: 0.75rem; }
-.section h2 {
+.section h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -234,8 +221,8 @@ a { color: var(--accent); text-underline-offset: 0.15em; }
   font-size: 1rem;
   line-height: 1.5;
 }
-.section h2 .icon { margin-right: 0.3rem; }
-.section h2 .origin { margin-left: auto; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.section h3 .icon { margin-right: 0.3rem; }
+.section h3 .origin { margin-left: auto; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
 .cat-news { --c: var(--news); --c-soft: var(--news-soft); }
 .cat-models { --c: var(--models); --c-soft: var(--models-soft); }
 .cat-benchmark { --c: var(--benchmark); --c-soft: var(--benchmark-soft); }
@@ -316,13 +303,10 @@ a { color: var(--accent); text-underline-offset: 0.15em; }
 @media (max-width: 40rem) {
   .wrap { padding: 0 0.75rem; }
   .masthead { padding-top: 1.75rem; }
-  .issue summary { padding: 0.9rem; }
-  .issue-body { padding: 0.25rem 0.9rem 1rem; }
+  .issue-title { padding: 0.9rem; }
   .issue-meta { margin-left: 0; flex-basis: 100%; }
+  .issue-body { padding: 0.25rem 0.9rem 1rem; }
   .vuln { padding: 0.65rem 0.75rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .issue-title::before, .issue[open] .issue-title::before { transition: none; }
 }
 """
 
@@ -422,10 +406,10 @@ def _section(digest: Digest, category: str, heading: str, entries: tuple[Entry, 
     identifier = f"{digest.day.isoformat()}-{category}"
     parts = [
         f'<section class="section cat-{category}" aria-labelledby="{identifier}">',
-        f'<h2 id="{identifier}"><span class="icon" aria-hidden="true">{_text(icon)}</span>'
+        f'<h3 id="{identifier}"><span class="icon" aria-hidden="true">{_text(icon)}</span>'
         f'<span class="name">{_text(name)}</span>'
         + (f'<span class="origin">{_text(origin)}</span>' if origin else "")
-        + "</h2>",
+        + "</h3>",
     ]
     if category == "benchmark" and digest.benchmark:
         parts.append(_ranking(digest.benchmark))
@@ -440,17 +424,20 @@ def _section(digest: Digest, category: str, heading: str, entries: tuple[Entry, 
     return "".join(parts)
 
 
-def _issue(digest: Digest, latest: bool) -> str:
-    day = digest.day.isoformat()
-    parts = [_section(digest, *section) for section in sections(digest)]
-    count = sum(len(section[2]) for section in sections(digest)) + (
+def _issue(digest: Digest) -> str:
+    """The issue as one article that is always open; the feed's item links to it by its day."""
+    listed = list(sections(digest))
+    count = sum(len(section[2]) for section in listed) + (
         sum(len(board.rows) for board in digest.benchmark.leaderboards) if digest.benchmark else 0
     )
+    body = "".join(_section(digest, *section) for section in listed) or (
+        f'<p class="empty">{NOTHING_LISTED}</p>'
+    )
     return (
-        f'<details class="issue" id="{day}"{" open" if latest else ""}><summary>'
-        f'<span class="issue-title">{_text(daily_title(digest))}</span>'
-        f'<span class="issue-meta">{WEEKDAYS[digest.day.weekday()]}曜日・{count}件</span></summary>'
-        f'<div class="issue-body">{"".join(parts)}</div></details>'
+        f'<article class="issue" id="{digest.day.isoformat()}" aria-labelledby="issue-title">'
+        f'<h2 class="issue-title" id="issue-title">{_text(daily_title(digest))}'
+        f'<span class="issue-meta">{WEEKDAYS[digest.day.weekday()]}曜日・{count}件</span></h2>'
+        f'<div class="issue-body">{body}</div></article>'
     )
 
 
@@ -463,12 +450,13 @@ def _policy() -> str:
     )
 
 
-def render(digests: list[Digest], feed_url: str) -> bytes:
-    ordered = sorted(digests, key=lambda digest: digest.day, reverse=True)
+def render(issue: Digest | None, feed_url: str) -> bytes:
+    """The page of the newest issue. Before the first one, it says that none has been delivered."""
     url = _text(feed_url)
-    days = "".join(f'<li><a href="#{d.day.isoformat()}">{d.day:%m/%d}</a></li>' for d in ordered)
-    issues = "".join(_issue(digest, position == 0) for position, digest in enumerate(ordered))
-    used = tuple(dict.fromkeys(credit for digest in ordered for credit in credits(digest.entries)))
+    used = () if issue is None else tuple(dict.fromkeys(credits(issue.entries)))
+    sources = (
+        f"<p>出典 {'・'.join(_link(credit.name, credit.url) for credit in used)}</p>" if used else ""
+    )
     document = (
         "<!doctype html>\n"
         '<html lang="ja">\n<head>\n<meta charset="utf-8">\n'
@@ -490,12 +478,13 @@ def render(digests: list[Digest], feed_url: str) -> bytes:
         f'<button class="button" type="button" data-copy="{url}" aria-live="polite">URLをコピー</button>\n'
         f'<a class="button secondary" href="{url}" rel="alternate" type="application/rss+xml">RSSを開く</a>\n'
         "</div>\n</div>\n"
-        f'<nav class="days" aria-labelledby="days-title"><h2 id="days-title">配信日</h2><ol>{days}</ol></nav>\n'
         "</header>\n"
-        f'<main class="issues">{issues}</main>\n'
+        '<main class="issues">'
+        + (_issue(issue) if issue is not None else f'<p class="empty">{NOTHING_YET}</p>')
+        + "</main>\n"
         '<footer class="footer">\n'
         f"<p>{_text(FEED_TITLE)}は毎朝配信する、広告なしの日次リンク集です。</p>\n"
-        f"<p>出典 {'・'.join(_link(credit.name, credit.url) for credit in used)}</p>\n"
+        f"{sources}"
         "</footer>\n"
         "</div>\n"
         f"<script>{SCRIPT}</script>\n"

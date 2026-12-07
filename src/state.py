@@ -29,17 +29,43 @@ def load(path: Path) -> dict:
     return new_state() | value
 
 
+def _stage(path: Path, data: bytes) -> Path:
+    """Write new content beside its file, to take its place whole once nothing else can fail."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f".{path.name}.tmp")
+    temp.write_bytes(data)
+    return temp
+
+
 def write_if_changed(path: Path, data: bytes) -> bool:
     if path.exists() and path.read_bytes() == data:
         return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(f".{path.name}.tmp")
+    temp = _stage(path, data)
     try:
-        temp.write_bytes(data)
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)
     return True
+
+
+def replace_all(files: dict[Path, bytes]) -> bool:
+    """Replace a set of files together, or none of them.
+
+    Everything is written beside its file first, so a failure part-way leaves
+    the previous content of every file whole; only then does each take its place.
+    """
+    staged: list[tuple[Path, Path]] = []
+    try:
+        for path, data in files.items():
+            if not path.exists() or path.read_bytes() != data:
+                staged.append((path, _stage(path, data)))
+    except BaseException:
+        for _, temp in staged:
+            temp.unlink(missing_ok=True)
+        raise
+    for path, temp in staged:
+        temp.replace(path)
+    return bool(staged)
 
 
 def save(path: Path, value: dict) -> bool:

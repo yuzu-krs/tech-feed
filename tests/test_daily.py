@@ -95,9 +95,12 @@ def test_benchmark_every_day_same_day_fixed_and_failure_omitted(monkeypatch):
     second = prepare_issue(config, run, object(), NOW + timedelta(days=1))
     assert first.benchmark == second.benchmark
     assert prepare_issue(config, run, object(), NOW + timedelta(days=2)) is None
-    root = ElementTree.fromstring(rss.render([first, second], config.settings["feed_url"]))
-    assert len({item.findtext("guid") for item in root.findall("./channel/item")}) == 2
-    assert all("Model 5 (Max)" in item.findtext("description") for item in root.findall("./channel/item"))
+    feeds = [ElementTree.fromstring(rss.render(issue, config.settings["feed_url"])) for issue in (first, second)]
+    # Each day's feed carries that day's issue alone, under its own identifier.
+    assert [feed.findtext("./channel/item/guid") for feed in feeds] == [
+        "urn:tech-feed:daily:2026-12-06", "urn:tech-feed:daily:2026-12-07"
+    ]
+    assert all("Model 5 (Max)" in feed.findtext("./channel/item/description") for feed in feeds)
     _prune(run, date(2027, 1, 5), 30)
     assert list(run["digests"]) == ["2026-12-07"]
 

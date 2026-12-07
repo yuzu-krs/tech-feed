@@ -9,26 +9,29 @@ from src.models import Digest
 _EMPTY_BUILD_DATE = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
-def render(digests: list[Digest], feed_url: str) -> bytes:
-    ordered = sorted(digests, key=lambda digest: digest.day, reverse=True)
+def render(issue: Digest | None, feed_url: str) -> bytes:
+    """RSS 2.0 with one item: the newest daily issue.
+
+    Each delivery replaces the published feed, so a reader meets an issue once:
+    its identifier names its delivery day and never changes, not even when the
+    issue is published again. Before the first issue the feed is empty.
+    """
     feed = FeedGenerator()
     feed.title(FEED_TITLE)
     feed.description(FEED_DESCRIPTION)
     feed.language("ja")
-    # Readers send subscribers to the page beside the feed; each item opens its own day.
+    # Readers send subscribers to the page beside the feed, which shows this issue.
     # The feed generator publishes the last link as the channel's <link>, so the page goes last.
     page = page_url(feed_url)
     feed.link(href=feed_url, rel="self", type="application/rss+xml")
     feed.link(href=page, rel="alternate")
-    last_build = ordered[0].published_at if ordered else _EMPTY_BUILD_DATE
-    feed.lastBuildDate(last_build.astimezone(timezone.utc))
-
-    for digest in ordered:
-        item = feed.add_entry(order="append")
-        item.guid(f"urn:tech-feed:daily:{digest.day.isoformat()}", permalink=False)
-        item.link(href=f"{page}#{digest.day.isoformat()}")
-        item.title(daily_title(digest))
-        item.description(render_html(digest))
-        item.pubDate(digest.published_at.astimezone(timezone.utc))
-
+    feed.lastBuildDate((issue.published_at if issue else _EMPTY_BUILD_DATE).astimezone(timezone.utc))
+    if issue is not None:
+        day = issue.day.isoformat()
+        item = feed.add_entry()
+        item.guid(f"urn:tech-feed:daily:{day}", permalink=False)
+        item.link(href=f"{page}#{day}")
+        item.title(daily_title(issue))
+        item.description(render_html(issue))
+        item.pubDate(issue.published_at.astimezone(timezone.utc))
     return feed.rss_str(pretty=True, encoding="UTF-8")
