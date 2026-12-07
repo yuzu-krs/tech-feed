@@ -33,6 +33,10 @@ MAX_ARCHIVES = 12
 MAX_RECORDS_PER_RUN = 400
 MAX_GHSA_PAGES = 20
 MAX_OVERVIEW = 160
+# What an entry keeps of a source's statement: its opening sentences, within
+# this bound. An issue shows the opening of that, and Gemini translates whole
+# sentences of it.
+MAX_STATEMENT = 400
 SENTENCE_END = re.compile(r"[.!?。](?=\s|$)")
 MAX_PRODUCTS = 6
 NO_VENDOR = {"", "-", "$*", "n/a", "na", "none", "unknown"}
@@ -243,27 +247,38 @@ def _plain(text: object) -> str:
     return " ".join(MARKDOWN_LINK.sub(r"\1", text).replace("`", "").replace("**", "").split())
 
 
-def concise(text: str) -> str:
+def _bounded(text: str, limit: int) -> str:
     """Keep a statement to its opening sentences, or to a cut at a word boundary."""
-    if len(text) <= MAX_OVERVIEW:
+    if len(text) <= limit:
         return text
-    ends = [match.end() for match in SENTENCE_END.finditer(text) if match.end() <= MAX_OVERVIEW]
+    ends = [match.end() for match in SENTENCE_END.finditer(text) if match.end() <= limit]
     if ends:
         return text[: ends[-1]]
-    cut = text[: MAX_OVERVIEW - 1]
+    cut = text[: limit - 1]
     space = cut.rfind(" ")
-    return (cut[:space] if space > MAX_OVERVIEW // 2 else cut).rstrip(",;:") + "…"
+    return (cut[:space] if space > limit // 2 else cut).rstrip(",;:") + "…"
+
+
+def opening(text: str) -> str:
+    """What an entry keeps of a source's statement: as many of its opening sentences as fit."""
+    return _bounded(text, MAX_STATEMENT)
+
+
+def concise(text: str) -> str:
+    """What an issue shows of a statement."""
+    return _bounded(text, MAX_OVERVIEW)
 
 
 def _overview(*candidates: object) -> str:
-    """The first statement of a vulnerability that is already concise.
+    """The first statement of a vulnerability that a source wrote for itself.
 
     Sources are offered best first: a Japanese description, a title, an English
-    description. When none is concise, the opening of the first one is kept.
+    description. A statement short enough for an issue is kept whole; a longer
+    one keeps its opening sentences.
     """
     stated = [plain for plain in map(_plain, candidates) if plain]
     return next(
-        (plain for plain in stated if len(plain) <= MAX_OVERVIEW), concise(stated[0]) if stated else ""
+        (plain for plain in stated if len(plain) <= MAX_OVERVIEW), opening(stated[0]) if stated else ""
     )
 
 

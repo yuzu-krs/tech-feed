@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
-from src.collectors.security import MAX_OVERVIEW
+from src.collectors.security import MAX_OVERVIEW, SENTENCE_END, concise
 from src.formatters.common import clean_text, facts, mentions
 from src.http import HttpClient, HttpError
 from src.models import Entry
@@ -116,10 +116,35 @@ def _fault(source: str, text: str, products: tuple[str, ...]) -> str:
     return ""
 
 
+# An opening sentence longer than this is left to the fragment the issue shows:
+# its Japanese would not fit an issue's line either.
+MAX_SENTENCE = 320
+
+
+def _statement(entry: Entry) -> str:
+    """The English text to translate.
+
+    What the issue shows, when those are whole sentences. The issue cuts an
+    opening sentence that is too long for its line; Gemini then gets the whole
+    sentence, because Japanese usually fits it and a fragment invites guesses.
+    """
+    text = clean_text(entry.summary)
+    shown = concise(text)
+    end = SENTENCE_END.search(text)
+    if shown != text and shown.endswith("…") and end and end.end() <= MAX_SENTENCE:
+        return text[: end.end()]
+    return shown
+
+
 def _source(entry: Entry) -> str:
-    """The overview an entry shows today, when it is written to be translated."""
-    overview = facts(entry).overview
-    return overview if overview and not _JAPANESE.search(overview) else ""
+    """The English overview to translate, with the affected product in front when the text does not name it."""
+    text = _statement(entry) if entry.summary else ""
+    products = [clean_text(product) for product in entry.products if clean_text(product)]
+    if text and products and not any(mentions(text, product) for product in products):
+        text = f"{products[0]} — {text}"
+    if not text:
+        text = facts(entry).overview  # the catalog's own name of the vulnerability
+    return text if text and not _JAPANESE.search(text) else ""
 
 
 def _texts(payload: object) -> list[str]:
@@ -196,6 +221,7 @@ class Translator:
                 self._log("translation_rejected", id=entry.title, reason=fault, japanese=text)
                 continue
             localized[index] = replace(entry, summary_ja=text)
+            self._log("translation_item", id=entry.title, source=sources[index], japanese=text)
         self._log("translation_ok", model=model, translated=len(wanted) - rejected, rejected=rejected)
         return tuple(localized)
 

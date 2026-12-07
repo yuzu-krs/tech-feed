@@ -300,8 +300,10 @@ def test_advisory_overview_is_plain_bounded_text():
     assert (entry.cvss, entry.products, entry.title) == (82, ("tar (npm)",), "tar: Denial of service")
     assert (entry.cvss_version, entry.cvss_source) == ("3.1", "GitHub Advisory Database")
     assert entry.cvss_vector == "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:N"
-    assert entry.summary.startswith("The guard fails on long input") and len(entry.summary) <= 280
-    assert entry.summary.endswith("…") and "Not part" not in entry.summary
+    # The entry keeps the opening of the statement; the rest of the section is not the overview.
+    assert entry.summary.startswith("The guard fails on long input")
+    assert len(entry.summary) <= security.MAX_STATEMENT and entry.summary.endswith("…")
+    assert "Not part" not in entry.summary
 
 
 def test_merged_records_share_details_but_prefer_the_plain_overview():
@@ -322,12 +324,16 @@ def test_overview_is_the_most_concise_statement_a_source_wrote():
     assert security._overview(long_text, "Example Gateway login bypass") == "Example Gateway login bypass"
     # The digest's own language comes first.
     assert security._overview("日本語の概要。", "Example Gateway login bypass") == "日本語の概要。"
-    # Otherwise the description keeps its opening sentences, or a cut of its opening sentence.
-    opening = "A vulnerability was found in Example Gateway 1.2.3. This affects the login form."
+    # Otherwise the entry keeps whole opening sentences up to its bound, and an issue shows the opening of those.
+    pair = "A vulnerability was found in Example Gateway 1.2.3. This affects the login form. "
+    first = "A vulnerability was found in Example Gateway 1.2.3."
     kept = security._overview(long_text)
-    assert kept == opening + " A vulnerability was found in Example Gateway 1.2.3." and len(kept) <= 160
-    cut = security._overview("word " * 60)
-    assert len(cut) <= 160 and cut.endswith("…") and cut.startswith("word word")
+    assert kept == pair * 4 + first and 160 < len(kept) <= security.MAX_STATEMENT
+    assert security.concise(kept) == pair + first  # what the digest shows is what it showed before
+    assert security._overview("word " * 60) == "word " * 59 + "word"  # short enough to keep whole
+    cut = security._overview("word " * 100)
+    assert len(cut) <= security.MAX_STATEMENT and cut.endswith("…") and cut.startswith("word word")
+    assert len(security.concise(cut)) <= 160 and security.concise(cut).endswith("…")
     assert security._overview(None, "") == ""
 
 

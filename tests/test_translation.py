@@ -1,5 +1,6 @@
 """Gemini translation of Security News: what is sent, what is kept, and when English stays."""
 
+import argparse
 import json
 import shutil
 from dataclasses import replace
@@ -9,6 +10,7 @@ from io import BytesIO
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request
+from zoneinfo import ZoneInfo
 
 import pytest
 import yaml
@@ -17,7 +19,7 @@ from src import state, translation
 from src.config import Config, Source, load_config
 from src.formatters.common import facts
 from src.http import HttpClient, HttpError, Response, _Redirect
-from src.main import ROOT, _preview_translation, _translator, prepare_issue
+from src.main import ROOT, _prepare, _translator, prepare_issue
 from src.models import UTC, Collection, Digest, Entry
 
 NOW = datetime(2026, 12, 7, tzinfo=UTC)
@@ -89,6 +91,11 @@ def _recorded(gemini: Gemini, key: str = KEY, models: tuple[str, ...] = (MODEL,)
     ), events
 
 
+def _report(events: list) -> list:
+    """The outcome of a request; each translation it accepted is reported on its own."""
+    return [event for event in events if event[0] != "translation_item"]
+
+
 def _cve(number: int, summary: str, products: tuple[str, ...] = ()) -> Entry:
     identifier = f"CVE-2026-{number:04d}"
     return Entry(
@@ -139,7 +146,10 @@ def test_english_overviews_are_translated_and_japanese_ones_are_left_alone():
     assert gemini.sent() == [UPLOAD]
     assert result == (japanese, _news(3), replace(english, summary_ja=UPLOAD_JA), bare)
     assert result[2].summary == UPLOAD  # the original stays saved beside its translation
-    assert events == [("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0})]
+    assert events == [
+        ("translation_item", {"id": "CVE-2026-0002", "source": UPLOAD, "japanese": UPLOAD_JA}),
+        ("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0}),
+    ]
 
 
 def test_nothing_is_requested_without_an_english_overview():
@@ -183,7 +193,7 @@ def test_the_log_names_what_the_api_reported_and_never_the_key():
     }}).encode("utf-8")
     translator, events = _recorded(Gemini(error=HttpError("HTTP 503", status=503, body=explanation)))
     assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
-    assert events == [
+    assert _report(events) == [
         ("translation_failed", {"model": MODEL,
                               "reason": "HTTP 503 UNAVAILABLE The model is overloaded. Key ***."}),
     ]
@@ -194,7 +204,7 @@ def test_the_log_names_what_the_api_reported_and_never_the_key():
                          (b'[]', "HTTP 503 []")):
         translator, events = _recorded(Gemini(error=HttpError("HTTP 503", status=503, body=body)))
         translator.localize((_cve(1, UPLOAD),))
-        assert events == [("translation_failed", {"model": MODEL, "reason": reason})]
+        assert _report(events) == [("translation_failed", {"model": MODEL, "reason": reason})]
 
 
 @pytest.mark.parametrize("payload", [
@@ -220,7 +230,7 @@ def test_a_malformed_or_incomplete_reply_keeps_english(payload):
 def test_a_reply_with_another_number_of_items_than_requested_keeps_english(texts):
     translator, events = _recorded(Gemini(*texts))
     assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
-    assert events == [("translation_failed", {"model": MODEL, "reason": "reply does not match the request"})]
+    assert _report(events) == [("translation_failed", {"model": MODEL, "reason": "reply does not match the request"})]
 
 
 def test_a_reply_may_come_in_a_code_fence():
@@ -288,7 +298,7 @@ FAITHFUL = [
 def test_a_reply_that_disagrees_with_its_source_keeps_english(products, source, reply, reason):
     translator, events = _recorded(Gemini(reply))
     assert translator.localize((_cve(1, source, products),)) == (_cve(1, source, products),)
-    assert events == [
+    assert _report(events) == [
         ("translation_rejected", {"id": "CVE-2026-0001", "reason": reason, "japanese": reply}),
         ("translation_ok", {"model": MODEL, "translated": 0, "rejected": 1}),
     ]
@@ -300,9 +310,57 @@ def test_a_translation_that_keeps_names_versions_and_identifiers_is_accepted(pro
     gemini = Gemini(reply)
     translator, events = _recorded(gemini)
     assert translator.localize((entry,))[0].summary_ja == reply
-    assert events == [("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0})]
-    # Gemini was asked about the whole overview the issue shows, not a cut of it.
-    assert gemini.sent() == [facts(entry).overview] and source in gemini.sent()[0]
+    assert _report(events) == [("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0})]
+    # Gemini was asked about the whole overview the issue shows, with the product in
+    # front of it only when the overview does not name it.
+    shown = gemini.sent()[0]
+    assert shown == source or (products and shown == f"{products[0]} — {source}")
+
+
+# One opening sentence of 174 characters: too long for an issue's line, short enough for its Japanese.
+WHOLE = (
+    "Memphis through 1.4.4 contains a hardcoded default root password vulnerability that allows "
+    "unauthenticated attackers to gain administrative access when ROOT_PASSWORD is unset."
+)
+WHOLE_JA = (
+    "Memphis 1.4.4以前には、ROOT_PASSWORDが未設定の場合に認証なしの攻撃者が管理者権限を取得できる、"
+    "ハードコードされたデフォルトのrootパスワードの脆弱性が存在する。"
+)
+
+
+def test_a_sentence_the_issue_cuts_is_translated_whole():
+    entry = _cve(1, WHOLE, MEMPHIS)
+    assert len(WHOLE) > 160 and facts(entry).overview.endswith("administrative access when…")
+    gemini = Gemini(WHOLE_JA)
+    translator, events = _recorded(gemini)
+
+    localized, = translator.localize((entry,))
+
+    # The condition the English line drops is still in what Gemini was given, so it is in the Japanese.
+    assert gemini.sent() == [WHOLE] and len(WHOLE_JA) <= 160
+    assert facts(localized).overview == WHOLE_JA
+    assert events == [
+        ("translation_item", {"id": "CVE-2026-0001", "source": WHOLE, "japanese": WHOLE_JA}),
+        ("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0}),
+    ]
+
+
+def test_a_whole_sentence_too_long_for_its_japanese_to_fit_is_left_as_the_cut_the_issue_shows():
+    vast = " ".join(["word"] * 70) + "."
+    entry = _cve(1, vast)
+    gemini = Gemini("単語が並んでいる。")
+    translator, _ = _recorded(gemini)
+    translator.localize((entry,))
+    assert gemini.sent() == [facts(entry).overview] and gemini.sent()[0].endswith("…")
+
+
+def test_a_cut_saved_by_older_code_is_translated_as_it_is():
+    # Issues prepared before entries kept whole sentences hold the cut alone.
+    legacy = "Attackers can send a signature header lacking the '|' separator to skip secretKey…"
+    gemini = Gemini("攻撃者は、'|'区切りを欠く署名ヘッダーを送ってsecretKeyを省略できる…")
+    translator, _ = _recorded(gemini)
+    assert translator.localize((_cve(1, legacy),))[0].summary_ja.startswith("攻撃者は")
+    assert gemini.sent() == [legacy]
 
 
 def test_one_rejected_overview_does_not_cost_the_others_their_translation():
@@ -310,7 +368,7 @@ def test_one_rejected_overview_does_not_cost_the_others_their_translation():
     result = translator.localize((_cve(1, UPLOAD), _cve(2, PASSWORD), _cve(3, BYPASS)))
     assert [entry.summary_ja for entry in result] == [UPLOAD_JA, "", BYPASS_JA]
     # "Memphisに脆弱性がある。" is a summary of PASSWORD, far shorter than a translation of it.
-    assert events == [
+    assert _report(events) == [
         ("translation_rejected", {"id": "CVE-2026-0002", "reason": "length",
                                   "japanese": "Memphisに脆弱性がある。"}),
         ("translation_ok", {"model": MODEL, "translated": 2, "rejected": 1}),
@@ -346,17 +404,75 @@ def test_an_issue_translates_once_what_it_publishes_and_saves_the_translation(mo
     assert len(gemini.calls) == 1
 
 
-def test_a_dry_run_shows_the_japanese_overviews_without_saving_them(capsys):
-    english = _cve(1, UPLOAD, XERTE)
-    issue = Digest(NOW.date(), NOW, (english,), {"cve_list_v5": "CVE"})
-    translator, _ = _recorded(Gemini(UPLOAD_JA))
+TODAY = datetime.now(UTC).astimezone(ZoneInfo("Asia/Tokyo")).date()
 
-    preview = _preview_translation(issue, translator)
 
-    assert issue.entries[0].summary_ja == "" and preview.entries[0].summary_ja == UPLOAD_JA
+def test_a_dry_run_shows_what_a_new_issue_would_translate_and_saves_nothing(
+    monkeypatch, capsys, tmp_path: Path
+):
+    root = tmp_path / "tech-feed"
+    shutil.copytree(ROOT / "config", root / "config")
+    (root / "data").mkdir()
+    run = state.new_state()
+    run["digests"][TODAY.isoformat()] = state.digest_record(Digest(
+        TODAY, datetime.now(UTC), (_cve(1, "Example Gateway に脆弱性が存在します。"),), {"cve_list_v5": "CVE"},
+    ))
+    path = root / "data" / "state.json"
+    state.save(path, run)
+    before = path.read_bytes()
+    # Twelve vulnerabilities were collected just now; an issue publishes ten of them.
+    fresh = [_cve(number, UPLOAD, XERTE) for number in range(1, 13)]
+    gemini = Gemini(*([UPLOAD_JA] * 10))
+
+    def prepared(config, run_state, client, now, *, refresh, translator, collected):
+        assert refresh is True
+        collected["security"] = fresh
+        return state.digest_from_record(run_state["digests"][TODAY.isoformat()])
+
+    monkeypatch.setattr("src.main.ROOT", root)
+    monkeypatch.setattr("src.main.prepare_issue", prepared)
+    monkeypatch.setattr("src.main._http", lambda config: gemini)
+    monkeypatch.setenv(translation.KEY_VARIABLE, KEY)
+    args = argparse.Namespace(dry_run=True, republish=False)
+
+    assert _prepare(args) == 0
+
+    # Only what a new issue would publish reaches Gemini, and nothing is saved.
+    assert gemini.sent() == [UPLOAD] * 10
+    captured = capsys.readouterr()
+    printed = captured.out
+    assert printed.startswith("=== 翻訳確認（保存されません） ===\nCVE-2026-0012\n  EN: ")
+    assert printed.count(f"  EN: {UPLOAD}\n  JA: {UPLOAD_JA}\n") == 10
+    assert "Example Gateway に脆弱性が存在します。" in printed  # the saved issue is still what is previewed
+    assert path.read_bytes() == before and not (root / "docs").exists()
+    assert '"event": "dry_run"' in captured.err and KEY not in captured.err
+
+
+def test_a_dry_run_that_prepares_an_issue_shows_the_translations_of_that_issue(monkeypatch, capsys, tmp_path):
+    root = tmp_path / "tech-feed"
+    shutil.copytree(ROOT / "config", root / "config")
+    (root / "data").mkdir()
+    state.save(root / "data" / "state.json", state.new_state())
+    localized = replace(_cve(1, UPLOAD, XERTE), summary_ja=UPLOAD_JA)
+    gemini = Gemini(UPLOAD_JA)
+
+    def prepared(config, run_state, client, now, *, refresh, translator, collected):
+        collected["security"] = [_cve(2, PASSWORD)]
+        # Translated on the way in, as prepare_issue does for an issue it prepares.
+        return Digest(TODAY, datetime.now(UTC), translator.localize((localized,)), {"cve_list_v5": "CVE"})
+
+    monkeypatch.setattr("src.main.ROOT", root)
+    monkeypatch.setattr("src.main.prepare_issue", prepared)
+    monkeypatch.setattr("src.main._http", lambda config: gemini)
+    monkeypatch.setenv(translation.KEY_VARIABLE, KEY)
+
+    assert _prepare(argparse.Namespace(dry_run=True, republish=False)) == 0
+
+    assert gemini.sent() == [UPLOAD]
     printed = capsys.readouterr().out
-    assert "翻訳確認（保存されません）" in printed
     assert f"CVE-2026-0001\n  EN: {UPLOAD}\n  JA: {UPLOAD_JA}\n" in printed
+    assert UPLOAD_JA in printed.split("=== 翻訳確認（保存されません） ===")[-1]  # the digest reads in Japanese
+    assert not (root / "docs").exists() and not json.loads((root / "data/state.json").read_text())["digests"]
 
 
 class Reply(BytesIO):
@@ -454,7 +570,7 @@ def test_the_next_model_is_asked_when_one_does_not_answer():
     assert translator.localize((_cve(1, UPLOAD),))[0].summary_ja == UPLOAD_JA
     assert [call["url"] for call in replies[URL].calls] == [URL]
     assert replies[URL.replace(MODEL, LITE)].sent() == [UPLOAD]
-    assert events == [
+    assert _report(events) == [
         ("translation_retry", {"model": MODEL, "reason": "HTTP 503 UNAVAILABLE"}),
         ("translation_ok", {"model": LITE, "translated": 1, "rejected": 0}),
     ]
@@ -474,7 +590,7 @@ def test_the_models_and_timeout_in_settings_are_validated(tmp_path: Path):
         (tmp_path / "settings.yml").write_text(yaml.safe_dump(value), encoding="utf-8")
         return load_config(tmp_path).settings["translation"]
 
-    assert settings() == {"models": [MODEL, LITE], "timeout_seconds": 60}
+    assert settings() == {"models": [LITE, MODEL], "timeout_seconds": 60}
     assert settings(models=["gemini-4-hydrogen"])["models"] == ["gemini-4-hydrogen"]
     for models in ([], "gemini-3.8-flash", [MODEL, MODEL], None, ["Gemini 3.8 Flash"], [""],
                    ["gemini-3.8-flash?key=x"], ["../x"], ["x/y"], [3], [None]):

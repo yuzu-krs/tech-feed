@@ -9,7 +9,6 @@ import subprocess
 import sys
 from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -21,7 +20,6 @@ from src import translation
 from src.collectors import ai_models, benchmark, news, releases, security
 from src.collectors.rss import canonical_url
 from src.config import Config, load_config
-from src.formatters.common import facts
 from src.formatters.markdown import render_chunks
 from src.http import HttpClient, HttpError
 from src.models import UTC, Benchmark, Digest, Entry
@@ -53,15 +51,23 @@ def _http(config: Config) -> HttpClient:
     )
 
 
-def _translator(config: Config, client: HttpClient) -> translation.Translator:
+def _translator(
+    config: Config, client: HttpClient, events: list | None = None
+) -> translation.Translator:
     """Reads the Gemini API key from the environment; it exists nowhere else in the run."""
     settings = config.settings["translation"]
+
+    def log(event: str, **fields: object) -> None:
+        _log(event, **fields)
+        if events is not None:
+            events.append((event, fields))
+
     return translation.Translator(
         client,
         key=os.environ.get(translation.KEY_VARIABLE, ""),
         models=settings["models"],
         timeout=settings["timeout_seconds"],
-        log=_log,
+        log=log,
     )
 
 
@@ -183,6 +189,7 @@ def prepare_issue(
     *,
     refresh: bool = False,
     translator: translation.Translator | None = None,
+    collected: dict[str, list[Entry]] | None = None,
 ) -> Digest | None:
     today = now.astimezone(ZoneInfo(config.settings["timezone"])).date()
     day_key = today.isoformat()
@@ -192,6 +199,8 @@ def prepare_issue(
         return storage.digest_from_record(existing)
 
     candidates, ranking, baseline, observed = _collect(config, run_state, client, now)
+    if collected is not None:
+        collected.update(candidates)
     if existing:
         return storage.digest_from_record(existing)
     entries = _choose(config, run_state, candidates, baseline, observed, now)
@@ -282,20 +291,18 @@ def _workflow_output(values: dict[str, str]) -> None:
                 stream.write(f"{key}={value}\n")
 
 
-def _preview_translation(issue: Digest, translator: translation.Translator) -> Digest:
-    """Show the Japanese overviews an issue would carry. A dry run saves nothing."""
-    originals = {entry.key: entry for entry in issue.entries}
-    entries = translator.localize(issue.entries)
+def _translations(events: list) -> str:
+    """The Japanese overviews Gemini gave during a dry run, beside the English they translate."""
     pairs = [
-        (entry, originals[entry.key])
-        for entry in entries
-        if entry.summary_ja and not originals[entry.key].summary_ja
+        (fields["id"], fields["source"], fields["japanese"])
+        for event, fields in events
+        if event == "translation_item"
     ]
-    if pairs:
-        print("=== 翻訳確認（保存されません） ===")
-    for entry, original in pairs:
-        print(f"{entry.title}\n  EN: {facts(original).overview}\n  JA: {entry.summary_ja}")
-    return replace(issue, entries=entries)
+    if not pairs:
+        return ""
+    return "=== 翻訳確認（保存されません） ===\n" + "\n".join(
+        f"{identifier}\n  EN: {source}\n  JA: {japanese}" for identifier, source, japanese in pairs
+    )
 
 
 def _prepare(args: argparse.Namespace) -> int:
@@ -303,19 +310,31 @@ def _prepare(args: argparse.Namespace) -> int:
     run_state = storage.load(ROOT / "data" / "state.json")
     now = datetime.now(UTC)
     client = _http(config)
-    translator = _translator(config, client)
-    issue = prepare_issue(config, run_state, client, now, refresh=args.dry_run, translator=translator)
+    events: list = []
+    translator = _translator(config, client, events)
+    today = now.astimezone(ZoneInfo(config.settings["timezone"])).date()
+    saved = run_state["digests"].get(today.isoformat())
+    fresh: dict[str, list[Entry]] = {}
+    issue = prepare_issue(
+        config, run_state, client, now, refresh=args.dry_run, translator=translator, collected=fresh
+    )
     if args.republish and issue is not None:
         issue = republish(run_state, issue, now)
-    today = now.astimezone(ZoneInfo(config.settings["timezone"])).date()
     _prune(run_state, today, config.settings["retention_days"])
     digests = [storage.digest_from_record(value) for value in run_state["digests"].values()]
     rendered = rss.render(digests, config.settings["feed_url"])
     html = page.render(digests, config.settings["feed_url"])
     if args.dry_run:
         if issue is not None:
-            issue = _preview_translation(issue, translator)
-            print("\n\n".join(render_chunks(issue)))
+            if saved and fresh.get("security"):
+                # A saved issue is final and is never translated, so the dry run shows
+                # what a new issue would make of the vulnerabilities collected now.
+                ranked = security.merge(fresh["security"])
+                translator.localize(tuple(ranked[: config.settings["max_items"]["security"]]))
+            preview = "\n\n".join(
+                part for part in (_translations(events), "\n".join(render_chunks(issue))) if part
+            )
+            print(preview)
         _log("dry_run", rss_bytes=len(rendered), page_bytes=len(html), items=len(digests))
         return 0
     storage.write_if_changed(ROOT / "docs" / "feed.xml", rendered)
