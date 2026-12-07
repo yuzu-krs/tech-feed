@@ -67,10 +67,12 @@ def load_config(directory: Path) -> Config:
         if type(http.get(key)) is not int or http[key] < 1:
             raise ValueError(f"invalid HTTP setting {key}")
     translation = settings.get("translation")
-    model = translation.get("model") if isinstance(translation, dict) else None
-    # The model name becomes part of the API URL.
-    if not isinstance(model, str) or not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,63}", model):
-        raise ValueError("settings.yml requires a translation model")
+    models = translation.get("models") if isinstance(translation, dict) else None
+    # Each model name becomes part of the API URL.
+    if not isinstance(models, list) or not models or len(set(map(str, models))) != len(models) or any(
+        not isinstance(model, str) or not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,63}", model) for model in models
+    ):
+        raise ValueError("settings.yml requires translation models")
     if type(translation.get("timeout_seconds")) is not int or translation["timeout_seconds"] < 1:
         raise ValueError("invalid translation setting timeout_seconds")
 

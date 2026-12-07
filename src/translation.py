@@ -59,17 +59,22 @@ def _quiet(event: str, **fields: object) -> None:
     pass
 
 
-def _reason(exc: Exception, key: str) -> str:
-    """What to log about a failed request. Gemini's own explanation, never the key."""
-    if not isinstance(exc, HttpError):
-        return type(exc).__name__
-    reason = str(exc)
+def _stated(body: bytes) -> str:
+    """How an API described its own error."""
     try:
-        stated = json.loads(exc.body).get("error")
+        error = json.loads(body).get("error")
+        if isinstance(error, dict):
+            return " ".join(str(error.get(field) or "") for field in ("status", "message")).strip()
     except (ValueError, AttributeError):
-        stated = None
-    if isinstance(stated, dict):
-        reason += " " + " ".join(str(stated.get(field) or "") for field in ("status", "message"))
+        pass
+    return " ".join(body[:120].decode("utf-8", "replace").split())
+
+
+def _reason(exc: Exception, key: str) -> str:
+    """What to log about a failed request: how Gemini described it, never the key."""
+    reason = str(exc) if isinstance(exc, (HttpError, ValueError)) else type(exc).__name__
+    if isinstance(exc, HttpError) and (stated := _stated(exc.body)):
+        reason += " " + stated
     return (reason.replace(key, "***") if key else reason)[:200]
 
 
@@ -143,22 +148,22 @@ class Translator:
         client: HttpClient,
         *,
         key: str,
-        model: str,
+        models: Sequence[str],
         timeout: float,
         log: Callable[..., None] = _quiet,
     ) -> None:
         self._client = client
         self._key = key.strip()
-        self._model = model
+        self._models = tuple(models)
         self._timeout = timeout
         self._log = log
 
     def localize(self, entries: Sequence[Entry]) -> tuple[Entry, ...]:
         """Japanese overviews for the security entries; every other entry passes through.
 
-        An overview already in Japanese is used as it is. One request carries
-        all the overviews, and an entry whose overview was not translated
-        keeps its English one.
+        An overview already in Japanese is used as it is. One request to the
+        first model that answers carries all the overviews, and an entry whose
+        overview was not translated keeps its English one.
         """
         sources = [_source(entry) for entry in entries]
         wanted = [index for index, source in enumerate(sources) if source]
@@ -168,15 +173,18 @@ class Translator:
         if not self._key:
             self._log("translation_skipped", reason="no_key")
             return tuple(entries)
-        try:
-            replies = self._ask([sources[index] for index in wanted])
-            if len(replies) != len(wanted):
-                raise ValueError("reply does not match the request")
-        except Exception as exc:  # Translating is optional: no failure may stop the issue.
-            self._log(
-                "translation_failed",
-                reason=str(exc) if isinstance(exc, ValueError) else _reason(exc, self._key),
-            )
+        asked = [sources[index] for index in wanted]
+        for last, model in enumerate(self._models):
+            try:
+                replies = self._ask(model, asked)
+                if len(replies) != len(asked):
+                    raise ValueError("reply does not match the request")
+                break
+            except Exception as exc:  # Translating is optional: no failure may stop the issue.
+                # Free-tier capacity varies by model and by hour: the next model gets a turn.
+                self._log("translation_retry" if last + 1 < len(self._models) else "translation_failed",
+                          model=model, reason=_reason(exc, self._key))
+        else:
             return tuple(entries)
 
         localized = list(entries)
@@ -188,10 +196,10 @@ class Translator:
                 self._log("translation_rejected", id=entry.title, reason=fault, japanese=text)
                 continue
             localized[index] = replace(entry, summary_ja=text)
-        self._log("translation_ok", translated=len(wanted) - rejected, rejected=rejected)
+        self._log("translation_ok", model=model, translated=len(wanted) - rejected, rejected=rejected)
         return tuple(localized)
 
-    def _ask(self, sources: list[str]) -> list[str]:
+    def _ask(self, model: str, sources: list[str]) -> list[str]:
         request = {
             "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
             "contents": [{"role": "user", "parts": [{"text": json.dumps(sources, ensure_ascii=False)}]}],
@@ -203,7 +211,7 @@ class Translator:
             },
         }
         reply = self._client.post(
-            f"{API}/{self._model}:generateContent",
+            f"{API}/{model}:generateContent",
             body=json.dumps(request, ensure_ascii=False).encode("utf-8"),
             headers={KEY_HEADER: self._key, "Content-Type": "application/json"},
             max_bytes=MAX_RESPONSE_BYTES,

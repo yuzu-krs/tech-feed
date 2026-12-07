@@ -3,6 +3,7 @@
 import gzip
 import json
 import time
+import zlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.message import Message
@@ -38,10 +39,17 @@ class HttpError(RuntimeError):
 
 
 def _explain(error: HTTPError) -> bytes:
+    """The start of an error document, decompressed when the server sent it compressed."""
     try:
-        return error.read(2048)
+        body = error.read(8192)
     except (OSError, EOFError, ValueError, HTTPException):
         return b""
+    if body[:2] == b"\x1f\x8b":
+        try:
+            body = zlib.decompressobj(31).decompress(body, 2048)
+        except zlib.error:
+            return b""
+    return body[:2048]
 
 
 @dataclass(frozen=True)

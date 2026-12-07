@@ -23,6 +23,7 @@ from src.models import UTC, Collection, Digest, Entry
 NOW = datetime(2026, 12, 7, tzinfo=UTC)
 KEY = "test-key-that-must-stay-out-of-logs"
 MODEL = "gemini-3.8-flash"
+LITE = "gemini-3.5-flash-lite"
 URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
 XERTE = ("Xerte Online Toolkits",)
 MEMPHIS = ("Memphis",)
@@ -80,10 +81,11 @@ class Gemini:
         return json.loads(json.loads(self.calls[-1]["body"])["contents"][0]["parts"][0]["text"])
 
 
-def _recorded(gemini: Gemini, key: str = KEY):
+def _recorded(gemini: Gemini, key: str = KEY, models: tuple[str, ...] = (MODEL,)):
     events = []
     return translation.Translator(
-        gemini, key=key, model=MODEL, timeout=60, log=lambda event, **fields: events.append((event, fields))
+        gemini, key=key, models=models, timeout=60,
+        log=lambda event, **fields: events.append((event, fields)),
     ), events
 
 
@@ -137,7 +139,7 @@ def test_english_overviews_are_translated_and_japanese_ones_are_left_alone():
     assert gemini.sent() == [UPLOAD]
     assert result == (japanese, _news(3), replace(english, summary_ja=UPLOAD_JA), bare)
     assert result[2].summary == UPLOAD  # the original stays saved beside its translation
-    assert events == [("translation_ok", {"translated": 1, "rejected": 0})]
+    assert events == [("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0})]
 
 
 def test_nothing_is_requested_without_an_english_overview():
@@ -182,12 +184,17 @@ def test_the_log_names_what_the_api_reported_and_never_the_key():
     translator, events = _recorded(Gemini(error=HttpError("HTTP 503", status=503, body=explanation)))
     assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
     assert events == [
-        ("translation_failed", {"reason": "HTTP 503 UNAVAILABLE The model is overloaded. Key ***."}),
+        ("translation_failed", {"model": MODEL,
+                              "reason": "HTTP 503 UNAVAILABLE The model is overloaded. Key ***."}),
     ]
-    for body in (b"", b"<html>Service Unavailable</html>", b'{"error": "busy"}', b'[]'):
+    # Any other error document is named by its opening words.
+    for body, reason in ((b"", "HTTP 503"), (b"<html>Service Unavailable</html>",
+                          "HTTP 503 <html>Service Unavailable</html>"),
+                         (b'{"error": "busy"}', 'HTTP 503 {"error": "busy"}'),
+                         (b'[]', "HTTP 503 []")):
         translator, events = _recorded(Gemini(error=HttpError("HTTP 503", status=503, body=body)))
         translator.localize((_cve(1, UPLOAD),))
-        assert events == [("translation_failed", {"reason": "HTTP 503"})]
+        assert events == [("translation_failed", {"model": MODEL, "reason": reason})]
 
 
 @pytest.mark.parametrize("payload", [
@@ -213,7 +220,7 @@ def test_a_malformed_or_incomplete_reply_keeps_english(payload):
 def test_a_reply_with_another_number_of_items_than_requested_keeps_english(texts):
     translator, events = _recorded(Gemini(*texts))
     assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
-    assert events == [("translation_failed", {"reason": "reply does not match the request"})]
+    assert events == [("translation_failed", {"model": MODEL, "reason": "reply does not match the request"})]
 
 
 def test_a_reply_may_come_in_a_code_fence():
@@ -283,7 +290,7 @@ def test_a_reply_that_disagrees_with_its_source_keeps_english(products, source, 
     assert translator.localize((_cve(1, source, products),)) == (_cve(1, source, products),)
     assert events == [
         ("translation_rejected", {"id": "CVE-2026-0001", "reason": reason, "japanese": reply}),
-        ("translation_ok", {"translated": 0, "rejected": 1}),
+        ("translation_ok", {"model": MODEL, "translated": 0, "rejected": 1}),
     ]
 
 
@@ -293,7 +300,7 @@ def test_a_translation_that_keeps_names_versions_and_identifiers_is_accepted(pro
     gemini = Gemini(reply)
     translator, events = _recorded(gemini)
     assert translator.localize((entry,))[0].summary_ja == reply
-    assert events == [("translation_ok", {"translated": 1, "rejected": 0})]
+    assert events == [("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0})]
     # Gemini was asked about the whole overview the issue shows, not a cut of it.
     assert gemini.sent() == [facts(entry).overview] and source in gemini.sent()[0]
 
@@ -306,7 +313,7 @@ def test_one_rejected_overview_does_not_cost_the_others_their_translation():
     assert events == [
         ("translation_rejected", {"id": "CVE-2026-0002", "reason": "length",
                                   "japanese": "Memphisに脆弱性がある。"}),
-        ("translation_ok", {"translated": 2, "rejected": 1}),
+        ("translation_ok", {"model": MODEL, "translated": 2, "rejected": 1}),
     ]
 
 
@@ -433,7 +440,32 @@ def test_a_key_pasted_with_surrounding_whitespace_still_works():
     assert translator.localize((_cve(1, UPLOAD),))[0].summary_ja == UPLOAD_JA
 
 
-def test_the_model_and_timeout_in_settings_are_validated(tmp_path: Path):
+def test_the_next_model_is_asked_when_one_does_not_answer():
+    overloaded = HttpError("HTTP 503", status=503, body=b'{"error": {"status": "UNAVAILABLE"}}')
+    replies = {URL: Gemini(error=overloaded), URL.replace(MODEL, LITE): Gemini(UPLOAD_JA)}
+
+    class Switchboard:
+        def post(self, url, **kwargs) -> Response:
+            return replies[url].post(url, **kwargs)
+
+    gemini = Switchboard()
+    translator, events = _recorded(gemini, models=(MODEL, LITE))
+
+    assert translator.localize((_cve(1, UPLOAD),))[0].summary_ja == UPLOAD_JA
+    assert [call["url"] for call in replies[URL].calls] == [URL]
+    assert replies[URL.replace(MODEL, LITE)].sent() == [UPLOAD]
+    assert events == [
+        ("translation_retry", {"model": MODEL, "reason": "HTTP 503 UNAVAILABLE"}),
+        ("translation_ok", {"model": LITE, "translated": 1, "rejected": 0}),
+    ]
+    # Every model gets one turn; the last one's failure is the one reported as the translation's.
+    translator, events = _recorded(Gemini(error=overloaded), models=(MODEL, LITE, "gemini-4-hydrogen"))
+    assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
+    assert [event for event, _ in events] == ["translation_retry", "translation_retry", "translation_failed"]
+    assert events[-1][1] == {"model": "gemini-4-hydrogen", "reason": "HTTP 503 UNAVAILABLE"}
+
+
+def test_the_models_and_timeout_in_settings_are_validated(tmp_path: Path):
     def settings(**changes) -> dict:
         for name in ("sources.yml", "watchlist.yml"):
             shutil.copy(ROOT / "config" / name, tmp_path / name)
@@ -442,11 +474,12 @@ def test_the_model_and_timeout_in_settings_are_validated(tmp_path: Path):
         (tmp_path / "settings.yml").write_text(yaml.safe_dump(value), encoding="utf-8")
         return load_config(tmp_path).settings["translation"]
 
-    assert settings() == {"model": "gemini-3.8-flash", "timeout_seconds": 60}
-    assert settings(model="gemini-4-hydrogen")["model"] == "gemini-4-hydrogen"
-    for model in ("Gemini 3.8 Flash", "", "gemini-3.8-flash?key=x", "../x", "x/y", 3, None):
-        with pytest.raises(ValueError, match="translation model"):
-            settings(model=model)
+    assert settings() == {"models": [MODEL, LITE], "timeout_seconds": 60}
+    assert settings(models=["gemini-4-hydrogen"])["models"] == ["gemini-4-hydrogen"]
+    for models in ([], "gemini-3.8-flash", [MODEL, MODEL], None, ["Gemini 3.8 Flash"], [""],
+                   ["gemini-3.8-flash?key=x"], ["../x"], ["x/y"], [3], [None]):
+        with pytest.raises(ValueError, match="translation models"):
+            settings(models=models)
     for timeout in ("60", 0, -1, 2.5, None):
         with pytest.raises(ValueError, match="timeout_seconds"):
             settings(timeout_seconds=timeout)
@@ -454,5 +487,5 @@ def test_the_model_and_timeout_in_settings_are_validated(tmp_path: Path):
     saved = yaml.safe_load((tmp_path / "settings.yml").read_text(encoding="utf-8"))
     del saved["translation"]
     (tmp_path / "settings.yml").write_text(yaml.safe_dump(saved), encoding="utf-8")
-    with pytest.raises(ValueError, match="translation model"):
+    with pytest.raises(ValueError, match="translation models"):
         load_config(tmp_path)

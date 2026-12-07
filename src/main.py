@@ -59,7 +59,7 @@ def _translator(config: Config, client: HttpClient) -> translation.Translator:
     return translation.Translator(
         client,
         key=os.environ.get(translation.KEY_VARIABLE, ""),
-        model=settings["model"],
+        models=settings["models"],
         timeout=settings["timeout_seconds"],
         log=_log,
     )
