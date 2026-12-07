@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.message import Message
 from email.utils import parsedate_to_datetime
+from http.client import HTTPException
 from threading import Lock
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
@@ -21,11 +22,26 @@ _PUBLIC_HEADERS = frozenset({"accept", "accept-encoding", "user-agent"})
 
 class HttpError(RuntimeError):
     def __init__(
-        self, message: str, *, status: int | None = None, retry_after: float | None = None
+        self,
+        message: str,
+        *,
+        status: int | None = None,
+        retry_after: float | None = None,
+        body: bytes = b"",
     ) -> None:
         super().__init__(message)
         self.status = status
         self.retry_after = retry_after
+        # The start of the error document, for a caller that reads the API's own
+        # explanation. It is upstream text: it belongs in a log only through one.
+        self.body = body
+
+
+def _explain(error: HTTPError) -> bytes:
+    try:
+        return error.read(2048)
+    except (OSError, EOFError, ValueError, HTTPException):
+        return b""
 
 
 @dataclass(frozen=True)
@@ -160,8 +176,9 @@ class HttpClient:
                 transient = status in {408, 429, 500, 502, 503, 504} or (
                     status == 403 and retry_after is not None
                 )
+                body = _explain(exc)
                 exc.close()
-                error = HttpError(f"HTTP {status}", status=status, retry_after=retry_after)
+                error = HttpError(f"HTTP {status}", status=status, retry_after=retry_after, body=body)
             except (URLError, TimeoutError, OSError, EOFError) as exc:
                 error = HttpError(f"HTTP read failed ({type(exc).__name__})")
             delay = max(2**attempt, error.retry_after or 0)

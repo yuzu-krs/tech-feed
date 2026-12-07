@@ -59,6 +59,20 @@ def _quiet(event: str, **fields: object) -> None:
     pass
 
 
+def _reason(exc: Exception, key: str) -> str:
+    """What to log about a failed request. Gemini's own explanation, never the key."""
+    if not isinstance(exc, HttpError):
+        return type(exc).__name__
+    reason = str(exc)
+    try:
+        stated = json.loads(exc.body).get("error")
+    except (ValueError, AttributeError):
+        stated = None
+    if isinstance(stated, dict):
+        reason += " " + " ".join(str(stated.get(field) or "") for field in ("status", "message"))
+    return (reason.replace(key, "***") if key else reason)[:200]
+
+
 def _squash(text: str) -> str:
     """Compare names without regard to case or to the separators numbers are often written with."""
     return re.sub(r"[,_\s]", "", text.casefold())
@@ -161,7 +175,7 @@ class Translator:
         except Exception as exc:  # Translating is optional: no failure may stop the issue.
             self._log(
                 "translation_failed",
-                reason=str(exc) if isinstance(exc, (HttpError, ValueError)) else type(exc).__name__,
+                reason=str(exc) if isinstance(exc, ValueError) else _reason(exc, self._key),
             )
             return tuple(entries)
 

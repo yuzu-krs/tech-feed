@@ -175,6 +175,21 @@ def test_an_api_error_keeps_every_english_overview(error):
     assert KEY not in json.dumps(events)
 
 
+def test_the_log_names_what_the_api_reported_and_never_the_key():
+    explanation = json.dumps({"error": {
+        "code": 503, "status": "UNAVAILABLE", "message": f"The model is overloaded. Key {KEY}.",
+    }}).encode("utf-8")
+    translator, events = _recorded(Gemini(error=HttpError("HTTP 503", status=503, body=explanation)))
+    assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
+    assert events == [
+        ("translation_failed", {"reason": "HTTP 503 UNAVAILABLE The model is overloaded. Key ***."}),
+    ]
+    for body in (b"", b"<html>Service Unavailable</html>", b'{"error": "busy"}', b'[]'):
+        translator, events = _recorded(Gemini(error=HttpError("HTTP 503", status=503, body=body)))
+        translator.localize((_cve(1, UPLOAD),))
+        assert events == [("translation_failed", {"reason": "HTTP 503"})]
+
+
 @pytest.mark.parametrize("payload", [
     b"<html>quota exceeded</html>", b"", b"{}", b'{"candidates": []}',
     b'{"promptFeedback": {"blockReason": "SAFETY"}, "candidates": []}',
@@ -373,6 +388,25 @@ def test_the_http_client_sends_a_body_under_its_own_timeout_and_size_limit():
     with pytest.raises(HttpError, match="size limit"):
         client.post(URL, body=b"", max_bytes=4)
     assert [request.full_url for request, _ in opener.requests] == [URL, "https://example.com/feed", URL]
+
+
+def test_an_error_document_is_kept_short_for_the_caller_and_out_of_the_error_message(monkeypatch):
+    document = b"<html>" + b"e" * 5000
+
+    class Overloaded(Opener):
+        def open(self, request, timeout):
+            self.requests.append((request, timeout))
+            raise HTTPError(request.full_url, 503, "Unavailable", Message(), BytesIO(document))
+
+    opener = Overloaded()
+    client = HttpClient(timeout=5, attempts=2)
+    client._opener = opener
+    monkeypatch.setattr("src.http.time.sleep", lambda seconds: None)
+    with pytest.raises(HttpError) as failed:
+        client.post(URL, body=b"{}")
+    assert str(failed.value) == "HTTP 503" and failed.value.status == 503
+    assert failed.value.body == document[:2048]
+    assert len(opener.requests) == 2
 
 
 def test_a_redirect_to_another_host_does_not_carry_the_api_key():
