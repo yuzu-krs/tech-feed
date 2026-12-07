@@ -55,7 +55,7 @@ Security Newsに掲載する脆弱性のうち、英語で書かれた概要（�
 2. **Settings → Secrets and variables → Actions** に **DISCORD_WEBHOOK_URL** を登録します。
 3. 登録後に確定する日次号からDiscordにも配信します。
 
-投稿は2,000文字以内に分割し、リンクプレビューとメンションを抑制します。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
+投稿は2,000文字以内に分割し、リンクプレビューとメンションを抑制します。Security NewsはRSSと同じ「CVE ID：概要」の行を投稿し、CVSSの提供元・ベクトルと追加の出典は次の行に置きます。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
 
 ## Microsoft Teams
 
