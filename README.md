@@ -9,10 +9,10 @@
 | 🤖 AI News | Zenn、Qiita、GIGAZINEのAI関連記事（「Zenn: 記事タイトル」の形式） | 12 |
 | 🆕 New AI Models | 公式のモデル公開、APIへの追加、モデル重みの公開 | 8 |
 | 📊 AI Benchmark Daily | Text・WebDev・Text-to-Imageの総合1〜5位 | 15 |
-| 🔐 Security News | CISA KEV、CVE List V5、GitHub Advisory（対象製品・CVSS・概要つき） | 10 |
+| 🔐 Security News | CISA KEV、CVE List V5、GitHub Advisory（対象製品・CVSS・日本語の概要つき） | 10 |
 | 🚀 Release News | GitHub Changelog、監視対象のGitHub Releases | 8 |
 
-通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは「Zenn: 記事タイトル」のように情報源名を先頭に置き、タイトルは原文のままです。AI Benchmark DailyはText・WebDev・Text-to-Imageを毎日取得し、それぞれの総合1〜5位の順位、正式なモデル名、データ公開日と出典を掲載します。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID：概要」の1項目で示します。概要は情報源自身の簡潔な説明（最大160文字、日本語があれば日本語、なければ英語）で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。あわせてCVSS（基本値・バージョン・提供元・ベクトル）とCISA KEVへの登録の有無を表示します。CVSSはバージョンをまたいで比較せず、最も新しいバージョンの評価を採用します。情報源が提供していない項目は表示しません。 [情報源の利用条件](SOURCES.md)
+通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは「Zenn: 記事タイトル」のように情報源名を先頭に置き、タイトルは原文のままです。AI Benchmark DailyはText・WebDev・Text-to-Imageを毎日取得し、それぞれの総合1〜5位の順位、正式なモデル名、データ公開日と出典を掲載します。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID：概要」の1項目で示します。概要は情報源自身の説明で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。情報源が日本語で書いた概要はそのまま掲載し、英語の概要はGemini APIで日本語に翻訳して掲載します（最大160文字）。翻訳できなかった項目は英語の原文を表示します。あわせてCVSS（基本値・バージョン・提供元・ベクトル）とCISA KEVへの登録の有無を表示します。CVSSはバージョンをまたいで比較せず、最も新しいバージョンの評価を採用します。情報源が提供していない項目は表示しません。 [情報源の利用条件](SOURCES.md)
 
 ブラウザで [公開ページ](https://yuzu-krs.github.io/tech-feed/) を開くと、購読用URL（コピーボタンつき）と日次号の一覧が表示されます。最新号は展開され、過去の号は日付ごとに折りたたまれます。危険度はCVSSに応じて色分けします。外部ライブラリやCDNは使わず、JavaScriptはコピーボタンだけです。ページはRSSと同じ日次号から生成する静的なHTMLです。
 
@@ -23,6 +23,7 @@ PythonがYAML設定を読み、情報源ごとの取得位置、モデルID、�
 - 日次号は日本時間で1日1件です。RSSには直近30暦日分を保持し、同日再実行では確定した内容で未完了の配信を再開します。
 - モデルと既存KEVの初回取得は比較の起点です。AI News、通常の脆弱性情報、リリースの初回は直近24時間が対象です。上限で選外になった候補は当日限りです。
 - 取得位置は情報源ごとに保存します。CVEの個別取得失敗は再取得用に残します。有限のRSS・Atomに残っていない記事は復元できません。
+- Security Newsの日本語訳は、その日の日次号を採用した時点のものを日次号とともに保存し、同じ日の再実行では翻訳し直しません。
 
 ## GitHub Actions と Pages
 
@@ -33,6 +34,20 @@ PythonがYAML設定を読み、情報源ごとの取得位置、モデルID、�
 ワークフローは既定ブランチへ生成ファイルを保存します。ブランチ保護を導入する場合はその書き込みを許可してください。GitHubの混雑時は指定時刻より遅れて起動することがあります。 [GitHubのスケジュール仕様](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
 表示を変えたあとなど、今日の日次号を配信し直すには、手動実行で **republish** を選びます。保存済みの今日の日次号を新しい公開日時で公開し直すので、RSSリーダーは新しい項目として受け取ります。取得は行わず、日付と記事は変わりません。
+
+## Security Newsの日本語訳
+
+Security Newsに掲載する脆弱性のうち、英語で書かれた概要（最大10件）をGemini APIで日本語に翻訳します。翻訳した日次号には「概要の日本語訳はGemini APIによる機械翻訳です。」と表示します。
+
+1. [Google AI Studio](https://aistudio.google.com/) でAPIキーを作ります。請求アカウントを紐付けたプロジェクトのキーは、Googleの規約では有料のサービスとして扱われます。
+2. **Settings → Secrets and variables → Actions** に **GEMINI_API_KEY** として登録します。APIキーの値はリポジトリのファイル、Actionsのログ、RSSに出力しません。ワークフローは環境変数から読み、リクエストヘッダーでだけGeminiに送ります。
+3. モデルは [config/settings.yml](config/settings.yml) の `translation.models` に、無料枠で使えるモデルを先頭から順に指定します。先頭のモデルが応答しなければ次のモデルで翻訳します。
+
+- **翻訳するもの** — その日の日次号に掲載するSecurity Newsの英語の概要だけで、1日1リクエストです。情報源が日本語で書いた概要は翻訳しません。Geminiに送るのは公開されている脆弱性の説明だけで、個人情報や社内情報は含みません。
+- **失敗した場合** — APIキーの未登録、APIエラー、読めない形式の応答、原文の製品名・バージョン・CVE番号などを保持していない応答では、その項目は英語の原文のまま表示し、ほかのカテゴリは通常どおり配信します。1文が長く日本語訳が160文字に収まらない項目も英語のままです。
+- **RSS・公開ページ・Discord** — 同じ翻訳を表示し、CVE番号から公式レコードへのリンクは変わりません。
+
+無料枠では、送信した内容と生成された応答をGoogleが製品の改善に使う規約です。 [Gemini API追加規約](https://ai.google.dev/gemini-api/terms) [料金表](https://ai.google.dev/gemini-api/docs/pricing)
 
 ## Discord
 
@@ -63,16 +78,20 @@ python -m venv .venv
 
 ドライランは実データを取得してMarkdownとRSSを生成し、状態や配信先への書き込みを行いません。ローカルで生成ファイルを更新するには `python -m src.main prepare` を実行します。Actionsでは手動実行の **dry_run** を使えます。
 
+Gemini APIへの接続もドライランで確認できます。当日の日次号がまだ確定していなければその号の概要を、確定済みならその回に取得した脆弱性のうち掲載順位が高い10件を翻訳し、原文と並べてログに表示します。保存はしません。Actionsの **dry_run** では、公開されているCVEの説明文（認証の要否・攻撃条件・対象バージョン・否定表現を含む11文）を使った翻訳の確認テストも実行します。ローカルで翻訳を試すには、環境変数 `GEMINI_API_KEY` を設定して `python -m pytest -q -s -m live` を実行します。通常のテスト実行ではAPIを呼びません。
+
 | 設定 | 操作 |
 | --- | --- |
 | 情報源とAIトピック | [config/sources.yml](config/sources.yml) を編集します。Zennトピックを追加する場合は固有IDと公式RSSを指定します。Qiitaの対象タグは同じファイルの `tags` で指定します。一時停止には `enabled: false` を指定します。 |
 | 監視製品とリポジトリ | [config/watchlist.yml](config/watchlist.yml) に製品・パッケージ名や、公開リポジトリの `owner/repo` を追加します。 |
 | 掲載上限、公開URL、HTTP設定 | [config/settings.yml](config/settings.yml) を編集します。ランキングは各5位までを掲載します。 |
+| 翻訳モデルとタイムアウト | [config/settings.yml](config/settings.yml) の `translation` を編集します。無料枠で使えるモデルを試す順に指定します。 |
 | 配信時刻 | [.github/workflows/daily.yml](.github/workflows/daily.yml) のcronとタイムゾーンを編集します。 |
 
 ## トラブルシューティング
 
 - **一部の欄が空** — Actionsの `source_failed` と `source_incomplete` を確認します。他の情報源は処理を続けます。
+- **Security Newsが英語のまま** — Actionsのログを確認します。`translation_skipped`（`no_key` はシークレット未登録）は何も送っていません。`translation_unanswered` はモデルが応答しなかったことで、`HTTP 503` は無料枠の混雑、`HTTP 400` はキーやモデル名の誤り、`HTTP 429` は無料枠の上限です。`translation_rejected` は応答が原文の製品名・バージョン・CVE番号などを保持していなかったことです。翻訳できなかった項目は英語の原文で配信され、他のカテゴリへの影響はありません。手動実行の **dry_run** で翻訳結果を確認できます。
 - **Pagesが更新されない** — Pagesの公開元、**pages** ジョブ、既定ブランチへの生成ファイルの保存を確認します。手動実行で確定済みのRSSの公開を再試行できます。
 - **ページが更新されない・真っ白** — `feed.xml` と `index.html` の両方がPagesで公開されているか確認します。ページ自身は外部スクリプトを読み込みません。ブラウザの開発者ツールにContent Security Policyのエラーが出る場合、ページの外から読み込まれるものがブロックされています。
 - **Teamsへの投稿が遅い** — RSSコネクタのポーリング間隔、Feed URL、PublishDate、フロー履歴を確認します。

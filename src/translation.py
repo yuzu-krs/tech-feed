@@ -38,9 +38,9 @@ INSTRUCTIONS = """\
 - 各要素は原文の内容だけを訳します。説明、訳注、前置き、まとめは書かない。原文にない情報を補足・推測せず、原文の情報を省略・要約しない。
 - 認証の要否（認証なし、認証が必要 など）、攻撃の成立条件（ネットワーク経由、ローカルでの操作、特定の設定が必要 など）、対象バージョン、影響の内容を正確に訳す。「〜ない」「〜しない」「〜できない」という否定は否定のまま訳す。
 - authentication（認証）と authorization（認可）を区別する。unauthenticated は「認証なしの」「未認証の」、unauthorized は「認可されていない」「権限のない」と訳す。
-- 脆弱性の種類と攻撃者は次の語で訳す: remote code execution はリモートコード実行、remote attacker はリモートの攻撃者、privilege escalation は権限昇格、authentication bypass は認証バイパス、denial of service はサービス拒否（DoS）、SQL injection は SQL インジェクション、cross-site scripting はクロスサイトスクリプティング、path traversal はパストラバーサル、information disclosure は情報漏洩。
-- 製品名・ベンダー名・CVE 番号・バージョン番号・ファイル名・パス・関数名・定数名などの固有名詞と識別子は原文の表記のまま残す。RCE、XSS、SQL、API などの略語もそのまま使う。
-- 文体は「〜される」「〜おそれがある」のようないい切る報告調で、簡潔に書く。改行は入れず、1 つの段落にする。
+- 製品名・ベンダー名・CVE 番号・バージョン番号・ファイル名・パス・関数名・定数名などの固有名詞と識別子、および RCE、XSS、SQL、API などの略語は原文の表記のまま残す。
+- 原文が略語ではなく語を展開して書いている場合は、次の定訳で訳す。原文にない語（remote など）を付け加えない: remote code execution はリモートコード実行、arbitrary code execution は任意のコード実行、remote attacker はリモートの攻撃者、privilege escalation は権限昇格、authentication bypass は認証バイパス、denial of service はサービス拒否、SQL injection は SQL インジェクション、cross-site scripting はクロスサイトスクリプティング、path traversal はパストラバーサル、information disclosure は情報漏洩。
+- 文体は「〜される」「〜おそれがある」のようないい切る報告調で、簡潔に書く。条件・理由・逆接の節の後には読点「、」を置く。改行は入れず、1 つの段落にする。
 - 原文が「…」で終わる途中の文なら、訳も途中で「…」で終え、続きを作らない。
 """
 _JAPANESE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
@@ -61,6 +61,8 @@ _PROTECTED = (
     re.compile(r"https?://[^\s.,;:!?()\[\]<>]+"),
 )
 _ABBREVIATION = re.compile(r"[A-Za-z](?:\.[A-Za-z])+")
+# An acronym Gemini wrote out in Japanese is kept in meaning, though not in writing.
+_SPELLED_OUT = {"rce": "リモートコード実行", "xss": "クロスサイトスクリプティング"}
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL)
 
 
@@ -118,7 +120,8 @@ def _fault(source: str, text: str, products: tuple[str, ...]) -> str:
     if _LINK.search(text) and not _LINK.search(source):
         return "markup"
     kept = _squash(text)
-    if any(token not in kept for token in _protected(source)):
+    if any(token not in kept and (token not in _SPELLED_OUT or _SPELLED_OUT[token] not in text)
+           for token in _protected(source)):
         return "identifier"
     if any(not mentions(text, product) for product in products if mentions(source, product)):
         return "product"

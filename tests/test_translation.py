@@ -287,6 +287,9 @@ CHANGED = [
     # A catalogue title such as CVE-2026-145858's: the model number has to survive the translation.
     ((), "Edimax BR-6288ACL mp os command injection", "Edimax BR-6208ACL mp OSコマンドインジェクション",
      "identifier"),
+    # CVE-2026-125690's title: the kind of weakness is gone when its acronym is neither kept nor written out.
+    ((), "Critical RCE Vulnerability in Teamviewer Clients", "Teamviewerクライアントにおける重大な脆弱性",
+     "identifier"),
 ]
 # Translations that keep every name, version and identifier the source states.
 FAITHFUL = [
@@ -316,6 +319,11 @@ FAITHFUL = [
     ((), "Attackers can POST a crafted template…", "攻撃者は細工したテンプレートをPOSTできる…"),
     # A catalogue title reads as Japanese with katakana and kanji alone.
     ((), "Edimax BR-6288ACL mp os command injection", "Edimax BR-6288ACL mp OSコマンドインジェクション"),
+    # CVE-2026-125690's title, with its acronym kept and with it written out in Japanese.
+    ((), "Critical RCE Vulnerability in Teamviewer Clients",
+     "Teamviewerクライアントにおける重大なRCE脆弱性"),
+    ((), "TeamViewer Full Client — Critical RCE Vulnerability in Teamviewer Clients",
+     "TeamViewer Full Client — Teamviewerクライアントにおける重大なリモートコード実行の脆弱性"),
     # An overview that does not name its product is shown with the product in front of it.
     (GATEWAY, "An issue in Node.js 18.20.5 and 20.16 allows XSS via the a.m. endpoint.",
      "Example Gateway — Node.js 18.20.5および20.16の問題により、XSSが可能になる。"),
