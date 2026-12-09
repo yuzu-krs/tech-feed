@@ -3660,10 +3660,10 @@
     }
   ],
   "rss": {
-    "deployed_sha256": "3c1605ec9c21d0e33e7a48d8d645265564769af03e592322de1ed703a1e62394",
+    "deployed_sha256": "ec0973348c55897e655a3f021b0335ea27a16b7355a20f04f24b609254802d37",
     "last_issue_pubdate": "2026-12-09T22:02:46+00:00",
     "published_days": [
-      "2026-12-09"
+      "2026-12-10"
     ]
   },
   "seen": [
