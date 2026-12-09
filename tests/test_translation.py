@@ -315,8 +315,13 @@ def test_a_title_sent_back_in_english_is_asked_for_again_until_it_translates():
     assert [entry.title_ja for entry in result] == [DOCKER_JA, BILLING_JA]
     # Each later ask carries the titles that are still English, and nothing else.
     assert _asked(gemini) == [[DOCKER, BILLING], [DOCKER, BILLING], [BILLING]]
+    def untranslated(title: str) -> tuple:
+        return "translation_rejected", {"id": title, "reason": "not_japanese", "source": title, "japanese": title}
+
     assert _report(events) == [
+        untranslated(DOCKER), untranslated(BILLING),
         ("translation_ok", {"category": "releases", "model": MODEL, "translated": 0, "rejected": 2}),
+        untranslated(BILLING),
         ("translation_ok", {"category": "releases", "model": MODEL, "translated": 1, "rejected": 1}),
         ("translation_ok", {"category": "releases", "model": MODEL, "translated": 1, "rejected": 0}),
     ]
