@@ -57,9 +57,9 @@ Release NewsはGitHub Changelogだけで、公開リポジトリのGitHub Releas
 
 1. チャンネルの **連携サービス → ウェブフック** でIncoming Webhookを作成します。
 2. **Settings → Secrets and variables → Actions** に **DISCORD_WEBHOOK_URL** を登録します。
-3. 登録後に確定する日次号からDiscordにも配信します。
+3. 登録後に確定する日次号からDiscordにも配信します。登録前に確定した日次号は遡って投稿しません。URLの前後に空白や改行が含まれていても、それを除いて使います。
 
-投稿は2,000文字以内に分割し、リンクプレビューとメンションを抑制します。Security NewsはRSSと同じ「CVE ID：概要」の行を投稿し、CVSSの提供元・ベクトルと追加の出典は次の行に置きます。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
+投稿はRSSとGitHub Pagesの公開後に、2,000文字（UTF-16）以内に分割して順番に送り、リンクプレビューとメンションを抑制します。WebhookのURLはコードやログ、配信履歴に出力しません。Security NewsはRSSと同じ「CVE ID：概要」の行を投稿し、CVSSの提供元・ベクトルと追加の出典は次の行に置きます。レート制限（HTTP 429）はDiscordが示す待ち時間の範囲で再送します。Discordが投稿を拒否した項目は送信待ちのまま残り、次の実行で再送します。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
 
 ## Microsoft Teams
 
@@ -100,7 +100,7 @@ Gemini APIへの接続もドライランで確認できます。当日の日次�
 - **Pagesが更新されない** — Pagesの公開元、**pages** ジョブ、既定ブランチへの生成ファイルの保存を確認します。手動実行で確定済みのRSSの公開を再試行できます。
 - **ページが更新されない・真っ白** — `feed.xml` と `index.html` の両方がPagesで公開されているか確認します。ページ自身は外部スクリプトを読み込みません。ブラウザの開発者ツールにContent Security Policyのエラーが出る場合、ページの外から読み込まれるものがブロックされています。
 - **Teamsへの投稿が遅い** — RSSコネクタのポーリング間隔、Feed URL、PublishDate、フロー履歴を確認します。
-- **Discordに届かない** — シークレット、Webhookの投稿先、Actionsのログを確認します。成否不明の場合は上記の手動確認手順を使います。
+- **Discordに届かない** — `finish` ジョブのログを確認します。`discord_sent` は投稿できた分割メッセージ、`discord_skipped`（`no_webhook`）はシークレットが見つからなかったこと、`discord_rejected` はDiscordが投稿を拒否したこと（WebhookのURLや投稿先の確認）、`discord_requires_confirmation` は成否が分からなかったことです。シークレットを直したあとは手動実行で送信待ちの項目を再送できます。成否不明の場合は上記の手動確認手順を使います。
 
 ## ライセンス
 

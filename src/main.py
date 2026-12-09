@@ -402,6 +402,7 @@ def deliver_discord(run_state: dict, webhook: str, persist: Callable[[], None]) 
                 break
             if not webhook:
                 part["status"] = "skipped"
+                _log("discord_skipped", day=day, part=index, reason="no_webhook")
                 continue
 
             part["status"] = "inflight"
@@ -446,7 +447,8 @@ def _finish(args: argparse.Namespace) -> int:
     if args.discord_resolution != "none":
         _resolve_discord(run_state, args.discord_part, args.discord_resolution)
         persist()
-    webhook = os.environ.get("DISCORD_WEBHOOK_URL", "")
+    # Pasted with surrounding whitespace, the address is still the one Discord gave.
+    webhook = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
     return 0 if deliver_discord(run_state, webhook, persist) else 1
 
 

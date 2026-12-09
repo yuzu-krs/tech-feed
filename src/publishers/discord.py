@@ -90,7 +90,7 @@ def send(webhook_url: str, content: str) -> str:
     if not content or message_length(content) > MAX_MESSAGE_LENGTH:
         raise DiscordRejected("Invalid Discord message length")
 
-    url = _wait_url(webhook_url)
+    url = _wait_url(webhook_url.strip())
     data = json.dumps(
         {"content": content, "allowed_mentions": {"parse": []}, "flags": 1 << 2},
         ensure_ascii=False,

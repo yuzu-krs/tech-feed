@@ -67,7 +67,8 @@ def test_discord_retries_429_and_confirms_message(monkeypatch):
 
     monkeypatch.setattr(discord, "_OPENER", Opener())
     monkeypatch.setattr(discord, "sleep", waits.append)
-    assert discord.send(valid_webhook, "@everyone") == "123456789"
+    # Pasted with surrounding whitespace, the address is still the one Discord gave.
+    assert discord.send(f" {valid_webhook}\n", "@everyone") == "123456789"
     assert waits == [0.5]
     assert requests[-1].full_url.endswith("?wait=true")
     assert json.loads(requests[-1].data)["allowed_mentions"] == {"parse": []}

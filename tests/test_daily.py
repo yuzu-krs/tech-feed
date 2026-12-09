@@ -1,3 +1,4 @@
+import argparse
 from copy import deepcopy
 from dataclasses import replace
 from datetime import date, datetime, timedelta
@@ -5,6 +6,7 @@ from pathlib import Path
 from shutil import copy
 from xml.etree import ElementTree
 
+from src import main as main_module
 from src import state
 from src.config import Config, load_config
 from src.http import HttpError
@@ -151,11 +153,34 @@ def test_discord_checkpoints_resume_without_duplicate(monkeypatch):
     assert [part["status"] for part in run["discord"]["2026-12-06"]] == ["sent", "uncertain"]
 
 
-def test_without_discord_secret_records_skip():
+def test_without_discord_secret_records_skip(capsys):
     run = state.new_state()
     run["discord"]["2026-12-06"] = [{"status": "pending", "content": "a"}]
     assert deliver_discord(run, "", lambda: None)
     assert run["discord"]["2026-12-06"][0]["status"] == "skipped"
+    # The run says what it left unsent, and why; the log of a delivery names the webhook nowhere.
+    assert '"event": "discord_skipped", "day": "2026-12-06", "part": 1, "reason": "no_webhook"' in (
+        capsys.readouterr().err
+    )
+
+
+def test_the_webhook_the_run_finds_is_used_as_discord_gave_it(monkeypatch, capsys):
+    run = state.new_state()
+    run["discord"]["2026-12-06"] = [{"status": "pending", "content": "a"}]
+    seen = []
+    monkeypatch.setattr(discord, "send", lambda webhook, content: seen.append(webhook) or "42")
+    monkeypatch.setattr("src.main.storage.load", lambda path: run)
+    monkeypatch.setattr("src.main.storage.save", lambda path, value: False)
+    webhook = "https://discord.com/api/webhooks/123456/test_token"
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", f"  {webhook}\n")
+
+    assert main_module._finish(argparse.Namespace(
+        persist_git=False, published_hash="", discord_resolution="none", discord_part=""
+    )) == 0
+
+    # A secret pasted with surrounding whitespace still reaches Discord; the log never carries the address.
+    assert seen == [webhook] and run["discord"]["2026-12-06"][0]["status"] == "sent"
+    assert "test_token" not in capsys.readouterr().err
 
 
 def test_advisory_details_and_older_records_survive_storage():
