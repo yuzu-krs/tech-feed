@@ -287,12 +287,16 @@ TRANSLATED_TITLES = [
 
 @pytest.mark.parametrize(("title", "reply", "reason"), CHANGED_TITLES)
 def test_a_title_translation_that_disagrees_with_its_source_keeps_english(title, reply, reason):
-    translator, events = _recorded(Gemini(reply))
+    gemini = Gemini(reply)
+    translator, events = _recorded(gemini)
     assert translator.localize((_release(title),)) == (_release(title),)
+    # An answer that cannot stand in for its title is asked for again; this one keeps costing the same,
+    # and the title stays English.
+    assert len(gemini.calls) == translation.TITLE_ASKS
     assert _report(events) == [
         ("translation_rejected", {"id": title, "reason": reason, "source": title, "japanese": reply.rstrip("。")}),
         ("translation_ok", {"category": "releases", "model": MODEL, "translated": 0, "rejected": 1}),
-    ]
+    ] * translation.TITLE_ASKS
 
 
 @pytest.mark.parametrize(("title", "reply"), TRANSLATED_TITLES)
@@ -304,18 +308,42 @@ def test_a_title_translation_that_keeps_the_names_and_versions_of_its_source_is_
     ]
 
 
+def test_a_title_sent_back_in_english_is_asked_for_again_until_it_translates():
+    gemini = Rounds((DOCKER, BILLING), (DOCKER_JA, BILLING), (BILLING_JA,))
+    translator, events = _recorded(gemini)
+    result = translator.localize((_release(DOCKER, 1), _release(BILLING, 2)))
+    assert [entry.title_ja for entry in result] == [DOCKER_JA, BILLING_JA]
+    # Each later ask carries the titles that are still English, and nothing else.
+    assert _asked(gemini) == [[DOCKER, BILLING], [DOCKER, BILLING], [BILLING]]
+    assert _report(events) == [
+        ("translation_ok", {"category": "releases", "model": MODEL, "translated": 0, "rejected": 2}),
+        ("translation_ok", {"category": "releases", "model": MODEL, "translated": 1, "rejected": 1}),
+        ("translation_ok", {"category": "releases", "model": MODEL, "translated": 1, "rejected": 0}),
+    ]
+
+
+def test_an_overview_sent_back_in_english_is_not_asked_for_again():
+    gemini = Gemini(UPLOAD)
+    translator, events = _recorded(gemini)
+    assert translator.localize((_cve(1, UPLOAD, XERTE),)) == (_cve(1, UPLOAD, XERTE),)
+    assert len(gemini.calls) == 1
+
+
 EXPIRED = "New GitHub Apps and OAuth apps require expiring user tokens"
 EXPIRED_JA = "新しいGitHub AppsとOAuth appsには期限のあるユーザートークンが必要になります"
 
 
-def test_an_untranslated_title_costs_the_others_nothing():
-    translator, events = _recorded(Gemini(DOCKER_JA, "請求が必要です。", EXPIRED_JA))
+def test_a_rejected_title_costs_the_others_nothing_and_is_asked_for_again():
+    gemini = Rounds((DOCKER_JA, "請求が必要です。", EXPIRED_JA), (BILLING_JA,))
+    translator, events = _recorded(gemini)
     result = translator.localize((_release(DOCKER, 1), _release(BILLING, 2), _release(EXPIRED, 3)))
-    assert [entry.title_ja for entry in result] == [DOCKER_JA, "", EXPIRED_JA]
+    assert [entry.title_ja for entry in result] == [DOCKER_JA, BILLING_JA, EXPIRED_JA]
+    assert _asked(gemini) == [[DOCKER, BILLING, EXPIRED], [BILLING]]
     # "請求が必要です。" says far less than BILLING does.
     assert _report(events) == [
         ("translation_rejected", {"id": BILLING, "reason": "length", "source": BILLING, "japanese": "請求が必要です"}),
         ("translation_ok", {"category": "releases", "model": MODEL, "translated": 2, "rejected": 1}),
+        ("translation_ok", {"category": "releases", "model": MODEL, "translated": 1, "rejected": 0}),
     ]
 
 

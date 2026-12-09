@@ -31,6 +31,8 @@ MAX_RESPONSE_BYTES = 256 * 1024
 MAX_ROUNDS = 4
 WAIT_SECONDS = 20
 BUDGET_SECONDS = 300
+# A title the model sends back in English is asked for again, this many times at most.
+TITLE_ASKS = 3
 _CROWDED = frozenset({408, 429, 500, 502, 503, 504})
 _clock = time.monotonic
 INSTRUCTIONS = """\
@@ -52,7 +54,7 @@ TITLE_INSTRUCTIONS = """\
 配列の各要素を日本語に翻訳し、同じ要素数・同じ順序の JSON の文字列配列だけを返してください。
 
 - 各要素は記事の見出しとして訳します。説明、訳注、前置き、まとめは書かない。原文にない情報を補足・推測せず、原文の情報を省略・要約しない。
-- すべての要素を日本語に訳します。製品名の並びに見える要素も、英語のまま返さず日本語の見出しにします。
+- すべての要素を日本語に訳します。製品名の並びに見える要素も、英語のまま返さず日本語の見出しにします。要素が1つだけのときも同じです。
 - 製品名・機能名（GitHub Actions、Dependabot、Copilot、Codespaces、secret scanning など）と略語（API、REST など）は原文の表記のまま残す。
 - バージョン番号・日付・リポジトリ名は原文のまま残す。
 - 「〜が利用可能になりました」「〜が必要になります」「〜が追加されました」のように、簡潔に伝える調で書く。末尾に句点を付けず、改行を入れない。
@@ -242,8 +244,8 @@ class Translator:
 
         An overview or title already in Japanese is used as it is. Overviews
         and titles are asked about separately, each in one request to the first
-        model that answers; an entry whose text was not translated keeps its
-        English one.
+        model that answers; a title that came back in English is asked for
+        again. An entry whose text was not translated keeps its English one.
         """
         sources = {category: [_source(entry, category) for entry in entries] for category, _, _ in REQUESTS}
         if not any(any(texts) for texts in sources.values()):
@@ -255,15 +257,20 @@ class Translator:
         localized = tuple(entries)
         deadline = _clock() + BUDGET_SECONDS
         for category, field, instructions in REQUESTS:
-            wanted = [index for index, text in enumerate(sources[category]) if text]
-            if not wanted:
-                continue
-            # Only what this issue publishes reaches Gemini.
-            answered = self._answered(category, [sources[category][index] for index in wanted], instructions,
-                                      deadline)
-            if answered is not None:
+            pending = [index for index, text in enumerate(sources[category]) if text]
+            for _ in range(TITLE_ASKS if field == "title_ja" else 1):
+                if not pending:
+                    break
+                # Only what this issue publishes reaches Gemini.
+                answered = self._answered(
+                    category, [sources[category][index] for index in pending], instructions, deadline
+                )
+                if answered is None:
+                    break
                 model, replies = answered
-                localized = self._accepted(localized, category, field, sources[category], wanted, replies, model)
+                localized = self._accepted(localized, category, field, sources[category], pending, replies, model)
+                # A title the model sent back in English translates on another ask.
+                pending = [index for index in pending if not getattr(localized[index], field)]
         return localized
 
     def _answered(
