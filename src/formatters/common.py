@@ -1,10 +1,9 @@
 import re
-from collections.abc import Iterator
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
 
-from src.collectors.security import advisory, concise
-from src.models import Advisory, Digest, Entry, Leaderboard
+from src.collectors.security import advisory, concise, credits
+from src.models import Benchmark, Digest, Entry, Leaderboard
 
 CATEGORIES = (
     ("news", "🤖 AI News"),
@@ -33,6 +32,11 @@ def clean_text(value: str) -> str:
     return " ".join(_UNSAFE_TEXT.sub("", value).split())
 
 
+def clean_piece(value: str) -> str:
+    """Upstream text that stands beside other text in a line: as clean_text, with its edges kept."""
+    return re.sub(r"\s+", " ", _UNSAFE_TEXT.sub("", value))
+
+
 def daily_title(digest: Digest) -> str:
     return f"☀️ {digest.day:%Y/%m/%d} 朝のテックニュース"
 
@@ -58,7 +62,7 @@ def item_text(entry: Entry, digest: Digest) -> str:
     whose English title Gemini translated reads in Japanese.
     """
     if entry.category == "news":
-        return f"{digest.source_names.get(entry.source, entry.source)}: {entry.title}"
+        return f"{digest.source_names.get(entry.source, entry.source)}{PUBLISHER_SEPARATOR}{entry.title}"
     if entry.category == "releases" and entry.title_ja:
         return entry.title_ja
     return entry.title
@@ -90,6 +94,11 @@ def ranking_note(benchmark) -> str:
 ADVISORY_LABEL = "GitHub Advisory"
 KEV_LABEL = "CISA KEV 登録済み"
 SEVERITY_LABELS = {"critical": "Critical", "high": "High", "medium": "Medium", "low": "Low"}
+# How a line joins what stands after it, how a publisher opens an AI News link,
+# and how a section's closing notes follow one another.
+MARK_SEPARATOR = "、"
+PUBLISHER_SEPARATOR = ": "
+NOTE_SEPARATOR = "。"
 
 
 def page_url(feed_url: str) -> str:
@@ -97,56 +106,13 @@ def page_url(feed_url: str) -> str:
     return urljoin(feed_url, "./")
 
 
-def severity(facts) -> str:
+def severity(state) -> str:
     """The qualitative rating for the assessment's own CVSS version; v2 has no Critical."""
-    if not facts.cvss:
+    if not state.cvss:
         return ""
-    if facts.cvss >= 70:
-        return "critical" if facts.cvss >= 90 and facts.cvss_version != "2.0" else "high"
-    return "medium" if facts.cvss >= 40 else "low"
-
-
-def rating(facts) -> tuple[str, str]:
-    """The score with its label, and the version and provider it was published under."""
-    label = f"CVSS {facts.cvss / 10:.1f} {SEVERITY_LABELS[severity(facts)]}" if facts.cvss else ""
-    detail = "・".join(filter(None, (
-        f"v{facts.cvss_version}" if facts.cvss_version else "", clean_text(facts.cvss_source),
-    )))
-    return label, detail
-
-
-def references(entry: Entry, facts: Advisory) -> tuple[tuple[str, str, str], ...]:
-    """Kind, text and URL of the records behind a vulnerability, other than its CVE record."""
-    return tuple(
-        (kind, text, url)
-        for kind, text, url in (
-            ("advisory", ADVISORY_LABEL, facts.advisory_url),
-            ("kev", KEV_LABEL, facts.kev_url),
-        )
-        if url and url != entry.url and safe_url(url)
-    )
-
-
-@dataclass(frozen=True)
-class Fact:
-    """One statement about a vulnerability: plain text, or a link when url is set."""
-
-    kind: str
-    text: str
-    url: str = ""
-    detail: str = ""
-    vector: str = ""
-    level: str = ""
-
-
-@dataclass(frozen=True)
-class Vulnerability:
-    """How a vulnerability reads: "CVE ID：overview", and the facts that do not fit in that line."""
-
-    identifier: str
-    url: str
-    overview: str = ""
-    stated: tuple[Fact, ...] = ()
+    if state.cvss >= 70:
+        return "critical" if state.cvss >= 90 and state.cvss_version != "2.0" else "high"
+    return "medium" if state.cvss >= 40 else "low"
 
 
 def mentions(text: str, product: str) -> bool:
@@ -161,21 +127,31 @@ def mentions(text: str, product: str) -> bool:
     )
 
 
-TRANSLATION_NOTE = "概要の日本語訳はGemini APIによる機械翻訳です。"
-TITLE_TRANSLATION_NOTE = "タイトルの日本語訳はGemini APIによる機械翻訳です。"
+@dataclass(frozen=True)
+class Piece:
+    """A stretch of text as every delivery shows it.
 
-
-def translation_note(category: str, entries) -> str:
-    """What a section states at its end when Gemini translated any of its English text.
-
-    Nothing is stated for a section where every entry stayed in English, and
-    for a category Gemini does not translate.
+    It leads to url where it is a link. The page colours a piece by its mark
+    (sev-critical, sev-high, sev-medium, sev-low, kev); the other deliveries
+    show its text as it is.
     """
-    if category == "security" and any(entry.summary_ja for entry in entries):
-        return TRANSLATION_NOTE
-    if category == "releases" and any(entry.title_ja for entry in entries):
-        return TITLE_TRANSLATION_NOTE
-    return ""
+
+    text: str
+    url: str = ""
+    mark: str = ""
+
+
+Rich = tuple[Piece, ...]
+
+
+@dataclass(frozen=True)
+class Vulnerability:
+    """How a vulnerability reads: "CVE ID：overview", then what stands after it in brackets."""
+
+    identifier: str
+    url: str
+    overview: str = ""
+    marks: tuple[Piece, ...] = ()
 
 
 def facts(entry: Entry) -> Vulnerability:
@@ -183,8 +159,8 @@ def facts(entry: Entry) -> Vulnerability:
 
     The overview is the source's own concise statement, in Japanese when the
     source wrote it in Japanese or Gemini translated it. It names a product
-    only when the source did; a statement is present only when a source
-    provided it.
+    only when the source did. The marks are the rating, then the records
+    behind the vulnerability; each is present only when a source provided it.
     """
     state = advisory(entry)
     identifier = clean_text(state.identifier or entry.title)
@@ -197,24 +173,116 @@ def facts(entry: Entry) -> Vulnerability:
     overview = text or clean_text(entry.title)
     if overview == identifier:
         overview = ""
-    label, detail = rating(state)
-    stated = (
-        Fact("products", "、".join(
-            product for product in products if not mentions(overview, product)
-        )) if products else None,
-        Fact("rating", label, detail=detail, vector=clean_text(state.cvss_vector),
-             level=severity(state)) if label else None,
-        *(Fact(kind, clean_text(name), url) for kind, name, url in references(entry, state)),
-    )
+    marks = []
+    if state.cvss:
+        level = severity(state)
+        marks.append(Piece(f"CVSS {state.cvss / 10:.1f} {SEVERITY_LABELS[level]}", mark=f"sev-{level}"))
+    if state.identifier:
+        marks.extend(
+            Piece(label, url, mark)
+            for label, url, mark in ((KEV_LABEL, state.kev_url, "kev"), (ADVISORY_LABEL, state.advisory_url, ""))
+            if url and url != entry.url and safe_url(url)
+        )
     url = state.record if state.identifier and safe_url(state.record) else entry.url
-    return Vulnerability(identifier, url, overview, tuple(fact for fact in stated if fact and fact.text))
+    return Vulnerability(identifier, url, overview, tuple(marks))
 
 
-def sections(digest: Digest) -> Iterator[tuple[str, str, tuple[Entry, ...]]]:
+@dataclass(frozen=True)
+class Item:
+    """One thing a section lists.
+
+    `line` is the entry itself and `marks` what stands after it in brackets.
+    A ranking's line is its title, and `rows` follow it: the rank as it is
+    written and the model's name.
+    """
+
+    line: Rich
+    marks: tuple[Piece, ...] = ()
+    rows: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class Section:
+    """One category of an issue, as every delivery shows it.
+
+    The heading names the category and where its entries come from. The notes
+    close the section: the credit its sources ask for, and what Gemini translated.
+    """
+
+    category: str
+    heading: str
+    items: tuple[Item, ...]
+    notes: tuple[Rich, ...] = ()
+
+
+TRANSLATION_NOTE = "概要の日本語訳はGemini APIによる機械翻訳です。"
+TITLE_TRANSLATION_NOTE = "タイトルの日本語訳はGemini APIによる機械翻訳です。"
+
+
+def _listed(entry: Entry, digest: Digest) -> Item:
+    return Item((Piece(item_text(entry, digest), entry.url),))
+
+
+def _vulnerability(entry: Entry) -> Item:
+    """A vulnerability as "CVE ID：overview", with its rating and records in brackets after it."""
+    item = facts(entry)
+    if not item.overview and not item.marks:
+        return Item((Piece(clean_text(entry.title), entry.url),))
+    line = (Piece(item.identifier, item.url), *((Piece(f"：{item.overview}"),) if item.overview else ()))
+    return Item(line, item.marks)
+
+
+def _ranking(board: Leaderboard) -> Item:
+    rows = tuple(
+        (f"{model.rank}.", clean_text(model.name)) for model in sorted(board.rows, key=lambda model: model.rank)
+    )
+    return Item((Piece(ranking_title(board), ranking_url(board.category)),), rows=rows)
+
+
+def _credit(entries: tuple[Entry, ...]) -> Rich:
+    """The databases a Security News section draws on, each with the notice its licence asks for."""
+    pieces: list[Piece] = [Piece("出典 ")]
+    for position, (name, url, notice, notice_url) in enumerate(credits(entries)):
+        if position:
+            pieces.append(Piece("・"))
+        pieces.append(Piece(name, url))
+        if notice and notice_url:
+            pieces += [Piece("（"), Piece(notice, notice_url), Piece("）")]
+        elif notice:
+            pieces.append(Piece(f"（{notice}）"))
+    return tuple(pieces) if len(pieces) > 1 else ()
+
+
+def _notes(category: str, entries: tuple[Entry, ...], benchmark: Benchmark | None = None) -> tuple[Rich, ...]:
+    """What closes a section: the credit its sources ask for, then what Gemini translated."""
+    if category == "benchmark":
+        return ((Piece("出典 "), Piece("Arena Team, Arena Leaderboard Dataset", ARENA_DATASET), Piece("（"),
+                 Piece("CC BY 4.0", CC_BY), Piece(f"、{clean_text(ranking_note(benchmark))}）")),)
+    notes = []
+    if category == "security" and (credit := _credit(entries)):
+        notes.append(credit)
+    if category == "security" and any(entry.summary_ja for entry in entries):
+        notes.append((Piece(TRANSLATION_NOTE),))
+    if category == "releases" and any(entry.title_ja for entry in entries):
+        notes.append((Piece(TITLE_TRANSLATION_NOTE),))
+    return tuple(notes)
+
+
+def sections(digest: Digest) -> tuple[Section, ...]:
+    """What an issue shows, section by section, for every delivery.
+
+    RSS, the page and Discord render these sections and nothing else, so a
+    change here reaches every reader the same way.
+    """
+    shown = []
     for category, title in CATEGORIES:
         if category == "benchmark" and digest.benchmark:
             if digest.benchmark.leaderboards:
-                yield category, f"{title}｜LM Arena", ()
+                shown.append(Section(
+                    category, f"{title}｜LM Arena",
+                    tuple(_ranking(board) for board in digest.benchmark.leaderboards),
+                    _notes(category, (), digest.benchmark),
+                ))
             continue
 
         entries = tuple(
@@ -233,7 +301,9 @@ def sections(digest: Digest) -> Iterator[tuple[str, str, tuple[Entry, ...]]]:
         else:
             sources = sorted({entry.source for entry in entries})
         names = dict.fromkeys(clean_text(digest.source_names.get(source, source)) for source in sources)
-        yield category, f"{title}｜{'・'.join(names)}", entries
+        items = tuple(_vulnerability(entry) if category == "security" else _listed(entry, digest) for entry in entries)
+        shown.append(Section(category, f"{title}｜{'・'.join(names)}", items, _notes(category, entries)))
+    return tuple(shown)
 
 
 PUBLISHERS = ("Zenn", "Qiita", "GIGAZINE")

@@ -1,5 +1,5 @@
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from email.message import Message
 from io import BytesIO
 from pathlib import Path
@@ -8,6 +8,7 @@ from xml.etree import ElementTree
 
 import pytest
 
+from src.formatters.common import sections
 from src.formatters.markdown import message_length, render_chunks
 from src.models import UTC, Benchmark, Digest, Entry, Leaderboard, RankedModel
 from src.publishers import discord, rss
@@ -83,3 +84,76 @@ def test_discord_unconfirmed_response_is_not_retried(monkeypatch):
     monkeypatch.setattr(discord, "_OPENER", Opener())
     with pytest.raises(discord.DiscordUncertain):
         discord.send("https://discord.com/api/webhooks/123456/test_token", "content")
+
+
+def _vulnerability(number: int, overview: int = 40) -> Entry:
+    return Entry(
+        "security", "cve_list_v5", f"CVE-2026-{number:06d}", f"https://www.cve.org/CVERecord?id=CVE-2026-{number:06d}",
+        f"security:CVE-2026-{number:06d}", NOW + timedelta(seconds=number), summary="あ" * overview,
+        products=("Example Gateway",), cvss=98, cvss_version="3.1", cvss_source="Example CNA",
+        cvss_vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    )
+
+
+def _ranking() -> Benchmark:
+    return Benchmark(tuple(
+        Leaderboard(category, tuple(RankedModel(n, f"Model {category} {n}") for n in range(1, 6)), NOW.date())
+        for category in ("text", "webdev", "text_to_image")
+    ))
+
+
+def test_discord_names_the_day_once_and_fills_each_message_before_the_next_one_starts():
+    news = tuple(
+        Entry("news", "qiita", f"Qiitaの記事 {n} " + "題" * 150, f"https://qiita.com/a/items/{n}", f"n:{n}", NOW)
+        for n in range(10)
+    )
+    digest = Digest(NOW.date(), NOW, (*news, *(_vulnerability(n) for n in range(20))),
+                    {"qiita": "Qiita", "cve_list_v5": "CVE"}, _ranking())
+    title = f"**☀️ {NOW:%Y/%m/%d} 朝のテックニュース**"
+    headings = {f"**{section.heading}**" for section in sections(digest)}
+
+    chunks = render_chunks(digest)
+
+    assert len(chunks) == 4  # a section that does not fit is continued in the next message, not started there
+    assert chunks[0].startswith(f"{title}\n\n") and all(title not in chunk for chunk in chunks[1:])
+    for chunk in chunks:
+        first, *rest = chunk.split("\n")
+        # A message opens with a section's heading and goes on at once; the first opens with the day's title.
+        assert (first in headings and rest[0]) or (first == title and rest[1] in headings and rest[2])
+        assert message_length(chunk) <= 2000
+    # ... : an article, each ranking's title and five rows, the two closing notes, and the vulnerabilities.
+    lines = [line for chunk in chunks[1:] for line in chunk.split("\n")[1:] if line and line not in headings]
+    assert len(lines) == 1 + 3 * 6 + 1 + 20 + 1 and len(set(lines)) == len(lines)
+    for chunk, following in zip(chunks, chunks[1:]):
+        assert message_length(chunk + "\n" + following.split("\n")[1]) > 2000
+    assert "CVSS:3.1" not in "".join(chunks) and "Example CNA" not in "".join(chunks)  # left out: compact
+
+
+DOCKER_JA = "DependabotのセルフホステッドランナーにはDocker 23以降が必要になります"
+
+
+def test_a_sections_closing_note_moves_with_the_entry_above_it():
+    """A note never opens a message on its own: the entry it closes goes along with it."""
+    heading = "**🚀 Release News｜GitHub Changelog**"
+    item = f"・[{DOCKER_JA}](https://blog.github.com/changelog/1)"
+    note = "タイトルの日本語訳はGemini APIによる機械翻訳です。"
+    carried = False
+    for width in range(1500, 1900, 7):  # an AI News article that leaves more or less of the first message free
+        digest = Digest(NOW.date(), NOW, (
+            Entry("news", "qiita", "題" * width, "https://qiita.com/a/items/0", "n:0", NOW),
+            Entry("releases", "github_changelog", "Dependabot will require Docker",
+                  "https://blog.github.com/changelog/1", "r:1", NOW, title_ja=DOCKER_JA),
+        ), {"qiita": "Qiita", "github_changelog": "GitHub Changelog"})
+
+        chunks = render_chunks(digest)
+
+        assert 1 <= len(chunks) <= 2 and all(message_length(chunk) <= 2000 for chunk in chunks)
+        last = chunks[-1].split("\n")
+        if len(chunks) == 2:
+            # The release is in the second message beside its note, either because it was carried there
+            # with the note, or because it did not fit in the first message at all.
+            assert last == [heading, item, note]
+            carried = carried or message_length(chunks[0] + f"\n\n{heading}\n{item}") <= 2000
+        else:
+            assert last[-2:] == [item, note]
+    assert carried
