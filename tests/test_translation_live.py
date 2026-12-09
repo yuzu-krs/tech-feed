@@ -117,7 +117,7 @@ def test_real_statements_keep_their_meaning():
                      f"security:{cve}", NOW, summary=statement)
 
     entries = tuple(entry(cve, statement) for cve, statement, _ in statements)
-    asked = [translation._source(item) for item in entries]
+    asked = [translation._source(item, "security") for item in entries]
 
     localized = translator.localize(entries)
 
