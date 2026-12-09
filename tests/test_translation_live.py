@@ -73,7 +73,8 @@ TOO_LONG = ("CVE-2024-3400",
             "configurations may enable an unauthenticated attacker to execute arbitrary code with root "
             "privileges on the firewall.",
             (("認証",), ("PAN-OS",), ("root",)))
-NEGATED = re.compile(r"ない|せず|ずに|ません")
+# How Japanese negates: "〜ない", "〜せず", "〜ません", and the continuative "〜ておらず".
+NEGATED = re.compile(r"ない|せず|ずに|ません|ておらず|でおらず")
 # Titles of GitHub's changelog. With each go the words its Japanese must contain: one of each group.
 TITLES = [
     ("Dependabot self-hosted runners will require Docker 23+", (("Docker",), ("必要", "必須"))),
