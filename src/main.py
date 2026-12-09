@@ -155,7 +155,7 @@ def _choose(
     deduplication_models = list(announcements.values())
     current_model_keys = set().union(*(_keys(entry) for entry in candidates.get("models", [])))
     seen.update(baseline_models - current_model_keys)
-    selected = []
+    selected: list[Entry] = []
     limits = config.settings["max_items"]
     for category in ("models", "news", "security", "releases"):
         entries = candidates.get(category, [])
@@ -166,17 +166,25 @@ def _choose(
         else:
             entries = sorted(entries, key=lambda entry: (entry.published_at, entry.key), reverse=True)
         count = 0
+        listed: list[Entry] = []
         for entry in entries:
             keys = _keys(entry)
             eligible = _eligible(entry, keys, seen)
             seen.update(keys)
-            if not eligible:
+            if not eligible or not canonical_url(entry.url, keep_fragment=True):
                 continue
-            if category == "news" and news.references_model_release(entry, deduplication_models):
+            if category == "news":
+                if not news.references_model_release(entry, deduplication_models):
+                    listed.append(entry)
                 continue
-            if count < limits[category] and canonical_url(entry.url, keep_fragment=True):
+            if count < limits[category]:
                 selected.append(entry)
                 count += 1
+        if category == "news":
+            # AI News is chosen after every candidate is known: each publisher keeps a place.
+            listed = news.allocate(listed, limits["news"], {source.id: source.name for source in config.sources})
+            selected.extend(listed)
+            count = len(listed)
         _log("category_selected", category=category, candidates=len(entries), selected=count)
     run_state["seen"] = sorted(seen)
     return tuple(selected)

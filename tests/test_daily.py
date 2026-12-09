@@ -8,7 +8,9 @@ from xml.etree import ElementTree
 
 from src import main as main_module
 from src import state
+from src.collectors import news
 from src.config import Config, load_config
+from src.formatters.common import sections
 from src.http import HttpError
 from src.main import (
     PUBLISHED_FILES,
@@ -39,6 +41,38 @@ def test_news_scope_is_limited_to_three_publishers():
     assert {value.name for value in news_sources} == {"Zenn", "Qiita", "GIGAZINE"}
     assert len([value for value in news_sources if value.kind == "zenn"]) == 8
     assert config.settings["max_items"]["news"] == 12
+
+
+def _article(index: int, source: str = "qiita", key: str = "") -> Entry:
+    return Entry("news", source, f"記事 {index}", f"https://example.com/item/{key or index}",
+                 f"item:{key or index}", NOW + timedelta(seconds=index))
+
+
+def test_ai_news_keeps_a_place_for_every_publisher_that_has_an_article():
+    config = load_config(ROOT / "config")
+    # Twenty articles from Qiita, each newer than the one article Zenn and GIGAZINE have.
+    candidates = [*(_article(index) for index in range(1, 21)), _article(0, "zenn_1", "z"), _article(0, "gigazine", "g")]
+
+    chosen = _choose(config, state.new_state(), {"news": candidates}, set(), [], NOW)
+
+    news = [entry for entry in chosen if entry.category == "news"]
+    assert len(news) == config.settings["max_items"]["news"] == 12
+    # No publisher takes every place while another has an article; the places left go to the newest of the rest.
+    assert {_article(0, "zenn_1", "z"), _article(0, "gigazine", "g")} <= set(news)
+    assert [entry.key for entry in news] == [*(f"item:{n}" for n in range(20, 10, -1)), "item:z", "item:g"]
+    # Shown newest first within its publisher, the oldest articles still read where the section lists them.
+    section, = (section for section in sections(Digest(NOW.date(), NOW, chosen, {s.id: s.name for s in config.sources})) if section.category == "news")
+    assert section.heading == "🤖 AI News｜Zenn・Qiita・GIGAZINE"
+    assert [item.line[0].text[:4] for item in section.items] == ["Zenn", *(["Qiit"] * 10), "GIGA"]
+
+
+def test_with_too_few_places_the_publishers_with_the_newest_articles_keep_one():
+    entries = [_article(3, "qiita", "q3"), _article(2, "zenn_1", "z"), _article(1, "qiita", "q1"), _article(0, "gigazine", "g")]
+    publishers = {"qiita": "Qiita", "zenn_1": "Zenn", "gigazine": "GIGAZINE"}
+    # Three places and three publishers: each keeps its newest, before Qiita would get a second.
+    assert [entry.key for entry in news.allocate(entries, 3, publishers)] == ["item:q3", "item:z", "item:g"]
+    assert [entry.key for entry in news.allocate(entries, 2, publishers)] == ["item:q3", "item:z"]
+    assert [entry.key for entry in news.allocate(entries, 4, publishers)] == ["item:q3", "item:z", "item:q1", "item:g"]
 
 
 def test_release_news_comes_from_the_github_changelog_alone(tmp_path: Path):

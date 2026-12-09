@@ -6,19 +6,21 @@
 
 | カテゴリ | 内容 | 最大件数 |
 | --- | --- | ---: |
-| 🤖 AI News | Zenn、Qiita、GIGAZINEのAI関連記事（「Zenn: 記事タイトル」の形式。Zenn → Qiita → GIGAZINEの順に、同じ媒体の中では新着順） | 12 |
+| 🤖 AI News | Zenn、Qiita、GIGAZINEのAI関連記事（「Zenn: 記事タイトル」の形式。各媒体から最低1件、Zenn → Qiita → GIGAZINEの順に、同じ媒体の中では新着順） | 12 |
 | 🆕 New AI Models | 公式のモデル公開、APIへの追加、モデル重みの公開 | 8 |
 | 📊 AI Benchmark Daily | Text・WebDev・Text-to-Imageの総合1〜5位 | 15 |
 | 🔐 Security News | CISA KEV、CVE List V5、GitHub Advisory（対象製品・CVSS・日本語の概要つき） | 10 |
 | 🚀 Release News | GitHub Changelog（英語のタイトルは日本語訳つき） | 8 |
 
-通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは「Zenn: 記事タイトル」のように情報源名を先頭に置き、タイトルは原文のままです。掲載する12件は3媒体まとめて新着順で選び、選んだあとにZenn、Qiita、GIGAZINEの順へ並べ替えます。AI Benchmark DailyはText・WebDev・Text-to-Imageを毎日取得し、それぞれの総合1〜5位の順位、正式なモデル名、データ公開日と出典を掲載します。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID：概要」の1項目で示します。概要は情報源自身の説明で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。情報源が日本語で書いた概要はそのまま掲載し、英語の概要はGemini APIで日本語に翻訳して掲載します（最大160文字）。翻訳できなかった項目は英語の原文を表示します。あわせてCVSS（基本値・バージョン・提供元・ベクトル）とCISA KEVへの登録の有無を表示します。CVSSはバージョンをまたいで比較せず、最も新しいバージョンの評価を採用します。情報源が提供していない項目は表示しません。Release NewsはGitHub Changelogのタイトルを掲載し、英語のタイトルはGemini APIで日本語に翻訳して表示します。翻訳できなかった項目は英語のタイトルのままです。 [情報源の利用条件](SOURCES.md)
+通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは「Zenn: 記事タイトル」のように情報源名を先頭に置き、タイトルは原文のままです。掲載する12件は、Zenn、Qiita、GIGAZINEのそれぞれに候補があれば最低1件ずつ載せ、残りを3媒体まとめて新着順で選びます。選んだあとにZenn、Qiita、GIGAZINEの順へ並べ替えます。AI Benchmark DailyはText・WebDev・Text-to-Imageを毎日取得し、それぞれの総合1〜5位を「1. モデル名」の形で順位番号つきに掲載し、データ公開日と出典を添えます。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID：概要」の1項目で示します。概要は情報源自身の説明で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。情報源が日本語で書いた概要はそのまま掲載し、英語の概要はGemini APIで日本語に翻訳して掲載します（最大160文字）。翻訳できなかった項目は英語の原文を表示します。同じ行の括弧内に、CVSSのスコアと危険度、CISA KEVへの登録、GitHub Advisoryのレコードへのリンクを置きます。CVSSはバージョンをまたいで比較せず、最も新しいバージョンの評価を採用します。読みやすさのため、CVSSのベクトル文字列と評価元、対象製品の一覧は表示しません（CVE番号から公式レコードへリンクします）。情報源が提供していない項目は表示しません。Release NewsはGitHub Changelogのタイトルを掲載し、英語のタイトルはGemini APIで日本語に翻訳して表示します。翻訳できなかった項目は英語のタイトルのままです。 [情報源の利用条件](SOURCES.md)
 
 RSSと公開ページには最新の日次号だけを掲載し、毎日の配信で前の内容を上書きします。RSSの購読URLは変わらず、各日次号のGUIDは配信日ごとに異なるので、購読者は同じ日次号を2度受け取りません。ブラウザで [公開ページ](https://yuzu-krs.github.io/tech-feed/) を開くと、購読用URL（コピーボタンつき）と最新の日次号が表示されます。過去号の一覧や日付の移動はありません。危険度はCVSSに応じて色分けします。外部ライブラリやCDNは使わず、JavaScriptはコピーボタンだけです。ページはRSSと同じ日次号から生成する静的なHTMLです。
 
 ## 構成
 
 PythonがYAML設定を読み、情報源ごとの取得位置、モデルID、日次号、配信結果をGit上の [data/state.json](data/state.json) に保存します。Actionsが生成した [docs/feed.xml](docs/feed.xml) と [docs/index.html](docs/index.html) をGitHub Pagesで公開し、同じ日次号をDiscordにも送ります。
+
+RSS・公開ページ・Discordに表示する内容・項目・掲載順序は、[src/formatters/common.py](src/formatters/common.py) の `sections` で1つに定義しています。各出力側のコードは、その内容をHTMLやMarkdownに変換するだけです（Discordの文字数制限とメッセージ分割はDiscord側の処理です）。表示を変えるときは `sections` を変えれば、3つの配信先に同じように反映されます。
 
 - 日次号は日本時間で1日1件です。RSSと公開ページにはその日の日次号だけを掲載し、同日再実行では確定した内容で未完了の配信を再開します。
 - 当日の日次号ができなかったときは、公開済みの前回の内容をそのまま残します。収集や生成で失敗したときも、公開済みのファイルは書き換わりません。
@@ -59,7 +61,7 @@ Release NewsはGitHub Changelogだけで、公開リポジトリのGitHub Releas
 2. **Settings → Secrets and variables → Actions** に **DISCORD_WEBHOOK_URL** を登録します。
 3. 登録後に確定する日次号からDiscordにも配信します。登録前に確定した日次号は遡って投稿しません。URLの前後に空白や改行が含まれていても、それを除いて使います。
 
-投稿はRSSとGitHub Pagesの公開後に、2,000文字（UTF-16）以内に分割して順番に送り、リンクプレビューとメンションを抑制します。WebhookのURLはコードやログ、配信履歴に出力しません。Security NewsはRSSと同じ「CVE ID：概要」の行を投稿し、CVSSの提供元・ベクトルと追加の出典は次の行に置きます。レート制限（HTTP 429）はDiscordが示す待ち時間の範囲で再送します。Discordが投稿を拒否した項目は送信待ちのまま残り、次の実行で再送します。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
+投稿はRSSとGitHub Pagesの公開後に、2,000文字（UTF-16）以内に分割して順番に送り、リンクプレビューとメンションを抑制します。日次タイトルは最初のメッセージだけに置き、以降のメッセージは続く欄の見出しで始めます。行は前のメッセージの空きへ詰め、欄末の出典はその欄の最後の項目と同じメッセージに入れます。WebhookのURLはコードやログ、配信履歴に出力しません。Security NewsはRSSと同じ「CVE ID：概要（CVSSスコア・危険度）」の1行を投稿します。レート制限（HTTP 429）はDiscordが示す待ち時間の範囲で再送します。Discordが投稿を拒否した項目は送信待ちのまま残り、次の実行で再送します。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
 
 ## Microsoft Teams
 

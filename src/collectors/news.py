@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from unicodedata import normalize
 from urllib.parse import urlsplit
@@ -156,6 +157,21 @@ def collect(source: Source, client: HttpClient, state: dict, now: datetime) -> C
     if source.kind not in {"zenn", "gigazine"}:
         raise ValueError(f"unsupported AI News collector: {source.kind}")
     return Collection(_feed_news(source, client, cutoff, now), dict(state))
+
+
+def allocate(entries: Sequence[Entry], limit: int, publishers: Mapping[str, str]) -> list[Entry]:
+    """The articles an issue lists, newest first, at most `limit` of the `entries`, which come newest first.
+
+    No publisher takes every place while another has an article: the newest
+    article of each publisher is kept before the places left go to the newest
+    of the rest.
+    """
+    newest: dict[str, Entry] = {}
+    for entry in entries:
+        newest.setdefault(publishers.get(entry.source, entry.source), entry)
+    kept = list(newest.values())[:limit]
+    kept += [entry for entry in entries if entry not in kept][: limit - len(kept)]
+    return [entry for entry in entries if entry in kept]
 
 
 def references_model_release(entry: Entry, model_entries: list[Entry]) -> bool:
