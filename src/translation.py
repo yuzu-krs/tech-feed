@@ -52,9 +52,11 @@ TITLE_INSTRUCTIONS = """\
 配列の各要素を日本語に翻訳し、同じ要素数・同じ順序の JSON の文字列配列だけを返してください。
 
 - 各要素は記事の見出しとして訳します。説明、訳注、前置き、まとめは書かない。原文にない情報を補足・推測せず、原文の情報を省略・要約しない。
+- すべての要素を日本語に訳します。製品名の並びに見える要素も、英語のまま返さず日本語の見出しにします。
 - 製品名・機能名（GitHub Actions、Dependabot、Copilot、Codespaces、secret scanning など）と略語（API、REST など）は原文の表記のまま残す。
 - バージョン番号・日付・リポジトリ名は原文のまま残す。
 - 「〜が利用可能になりました」「〜が必要になります」「〜が追加されました」のように、簡潔に伝える調で書く。末尾に句点を付けず、改行を入れない。
+- 例: 「Copilot usage metrics API adds user pull request activity」は「Copilotの使用状況メトリクスAPIにユーザーのプルリクエスト活動が追加されました」、「Repository code coverage view is now in public preview」は「リポジトリのコードカバレッジビューがパブリックプレビューで利用可能になりました」。
 """
 _JAPANESE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 # What is translated, in this order: the category of its entries, the field its

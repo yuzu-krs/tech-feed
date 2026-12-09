@@ -152,11 +152,17 @@ def test_real_changelog_titles_keep_their_subject():
 
     refused = {fields["id"]: fields["reason"] for event, fields in events if event == "translation_rejected"}
     outcome = _outcome(events)
+    # An issue may carry a single changelog entry: each title has to translate on its own as well.
+    translator = _live_translator(events)
+    alone = [translator.localize(entries[number:number + 1])[0].title_ja for number in range(len(entries))]
+    refused.update({fields["id"]: fields["reason"] for event, fields in events if event == "translation_rejected"})
+    outcome = _outcome(events)
     problems = []
-    for (title, expected), entry in zip(TITLES, localized):
+    for (title, expected), entry, single in zip(TITLES, localized, alone):
         japanese = entry.title_ja
-        print(f"\n  EN: {title}\n  JA: {japanese or '(not translated: ' + refused.get(title, outcome) + ')'}")
-        if not japanese:
+        print(f"\n  EN: {title}\n  JA: {japanese or '(not translated: ' + refused.get(title, outcome) + ')'}"
+              f"\n  alone: {single or '(not translated)'}")
+        if not japanese or not single:
             problems.append(f"{title!r} was not translated: {refused.get(title, outcome)}")
         elif any(not any(word in japanese for word in group) for group in expected):
             problems.append(f"{title!r}: the Japanese lacks a word of each group {expected}")
