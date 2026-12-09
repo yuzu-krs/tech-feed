@@ -20,7 +20,7 @@ from src import state, translation
 from src.config import Config, Source, load_config
 from src.formatters.common import facts
 from src.http import HttpClient, HttpError, Response, _Redirect
-from src.main import ROOT, _prepare, _translator, prepare_issue
+from src.main import COLLECTORS, ROOT, _prepare, _translator, prepare_issue
 from src.models import UTC, Collection, Digest, Entry
 
 NOW = datetime(2026, 12, 7, tzinfo=UTC)
@@ -120,6 +120,18 @@ def _news(index: int) -> Entry:
     return Entry("news", "zenn_1", f"記事 {index}", f"https://zenn.dev/a/articles/{index}", f"n:{index}", NOW)
 
 
+def _release(title: str, number: int = 1, key: str | None = None) -> Entry:
+    url = f"https://blog.github.com/changelog/{number}"
+    return Entry("releases", "github_changelog", title, url, key or f"url:{url}", NOW)
+
+
+# Two titles of GitHub's changelog.
+DOCKER = "Dependabot self-hosted runners will require Docker 23+"
+DOCKER_JA = "DependabotのセルフホストランナーにはDocker 23以降が必要になります"
+BILLING = "Billing contact email verification is now available"
+BILLING_JA = "請求連絡先メールアドレスの確認が利用可能になりました"
+
+
 def test_the_key_travels_in_a_request_header_only():
     gemini = Gemini(UPLOAD_JA)
     translator, events = _recorded(gemini)
@@ -168,6 +180,100 @@ def test_nothing_is_requested_without_an_english_overview():
     entries = (_cve(1, "Example Gateway に脆弱性が存在します。"), _cve(2, ""), _news(3))
     assert translator.localize(entries) == entries and gemini.calls == []
     assert events == [("translation_skipped", {"reason": "nothing_to_translate"})]
+
+
+def test_english_release_titles_are_translated_in_the_request_that_carries_the_overviews():
+    vulnerability = _cve(1, UPLOAD, XERTE)
+    docker, billing = _release(DOCKER, 1), _release(BILLING, 2)
+    # A GitHub Release names its repository and version, and a Japanese title needs no translation.
+    tag = _release("python/cpython v3.15.3", 3, key="release:python/cpython:v3.15.3")
+    japanese = _release("GitHub Actions：ワークフローの保存期間が変わります", 4)
+    gemini = Gemini(DOCKER_JA, UPLOAD_JA, BILLING_JA)
+    translator, events = _recorded(gemini)
+
+    result = translator.localize((docker, vulnerability, tag, billing, japanese, _news(5)))
+
+    # One request carries every English text of the issue, in the order the entries have.
+    assert gemini.sent() == [DOCKER, UPLOAD, BILLING]
+    assert result == (
+        replace(docker, title_ja=DOCKER_JA), replace(vulnerability, summary_ja=UPLOAD_JA), tag,
+        replace(billing, title_ja=BILLING_JA), japanese, _news(5),
+    )
+    assert result[0].title == DOCKER  # the original stays saved beside its translation
+    assert "記事タイトル" in json.loads(gemini.calls[-1]["body"])["systemInstruction"]["parts"][0]["text"]
+    assert _report(events) == [("translation_ok", {"model": MODEL, "translated": 3, "rejected": 0})]
+
+
+def test_titles_are_translated_when_the_issue_has_no_overview_to_translate():
+    translator, events = _recorded(Gemini(DOCKER_JA))
+    assert translator.localize((_release(DOCKER),))[0].title_ja == DOCKER_JA
+    assert _report(events) == [("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0})]
+
+
+# What a title states, what Gemini answered, and why that answer cannot stand in for it.
+CHANGED_TITLES = [
+    (DOCKER, DOCKER, "not_japanese"),
+    (DOCKER, "Dockerが必要。", "length"),  # a fragment, not a translation
+    (BILLING, "請求連絡先メールアドレスの確認が利用可能になりました。" + "設定ページから請求情報を確認できます。" * 8,
+     "length"),  # a paragraph where the title had one statement
+    (DOCKER, "**DependabotのセルフホストランナーにはDocker 23以降が必要になります**", "markup"),
+    (BILLING, "請求連絡先メールアドレスの確認が利用可能になりました（https://example.com/ を参照）", "markup"),
+    # A product name the title states is gone from the Japanese.
+    ("Secret scanning for GitHub Actions workflow logs is generally available",
+     "ワークフローログのシークレットスキャンが一般提供開始", "identifier"),
+    # A version the title states did not survive.
+    ("Dependabot will require Docker Engine 23.0.0 or later", "DependabotにはDocker 23以降が必要になります", "identifier"),
+]
+TRANSLATED_TITLES = [
+    (DOCKER, DOCKER_JA),
+    (BILLING, BILLING_JA),
+    (BILLING, "請求連絡先メールアドレスの確認が利用可能になりました。"),  # a closing period is not kept
+    ("Secret scanning for GitHub Actions workflow logs is generally available",
+     "GitHub Actionsワークフローログのsecret scanningが一般提供されました"),
+    ("Dependabot will require Docker Engine 23.0.0 or later", "DependabotにはDocker Engine 23.0.0以降が必要になります"),
+    ("Copilot usage metrics API adds user pull request activity",
+     "Copilotの使用状況メトリクスAPIにユーザーのプルリクエスト活動が追加されました"),
+]
+
+
+@pytest.mark.parametrize(("title", "reply", "reason"), CHANGED_TITLES)
+def test_a_title_translation_that_disagrees_with_its_source_keeps_english(title, reply, reason):
+    translator, events = _recorded(Gemini(reply))
+    assert translator.localize((_release(title),)) == (_release(title),)
+    assert _report(events) == [
+        ("translation_rejected", {"id": title, "reason": reason, "source": title, "japanese": reply.rstrip("。")}),
+        ("translation_ok", {"model": MODEL, "translated": 0, "rejected": 1}),
+    ]
+
+
+@pytest.mark.parametrize(("title", "reply"), TRANSLATED_TITLES)
+def test_a_title_translation_that_keeps_the_names_and_versions_of_its_source_is_accepted(title, reply):
+    translator, events = _recorded(Gemini(reply))
+    assert translator.localize((_release(title),))[0].title_ja == reply.rstrip("。")
+    assert _report(events) == [("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0})]
+
+
+EXPIRED = "New GitHub Apps and OAuth apps require expiring user tokens"
+EXPIRED_JA = "新しいGitHub AppsとOAuth appsには期限のあるユーザートークンが必要になります"
+
+
+def test_an_untranslated_title_costs_the_others_nothing():
+    translator, events = _recorded(Gemini(DOCKER_JA, "請求が必要です。", EXPIRED_JA))
+    result = translator.localize((_release(DOCKER, 1), _release(BILLING, 2), _release(EXPIRED, 3)))
+    assert [entry.title_ja for entry in result] == [DOCKER_JA, "", EXPIRED_JA]
+    # "請求が必要です。" says far less than BILLING does.
+    assert _report(events) == [
+        ("translation_rejected", {"id": BILLING, "reason": "length", "source": BILLING, "japanese": "請求が必要です"}),
+        ("translation_ok", {"model": MODEL, "translated": 2, "rejected": 1}),
+    ]
+
+
+def test_an_api_error_leaves_every_english_title_as_it_is():
+    gemini = Gemini(error=HttpError("HTTP 503", status=503))
+    translator, events = _recorded(gemini)
+    entries = (_release(DOCKER, 1), _release(BILLING, 2))
+    assert translator.localize(entries) == entries
+    assert _report(events)[-1][0] == "translation_failed"
 
 
 def test_the_key_comes_from_the_environment_and_no_log_shows_it(monkeypatch, capsys):
@@ -438,6 +544,72 @@ def test_an_issue_translates_once_what_it_publishes_and_saves_the_translation(mo
     assert prepare_issue(config, run, object(), NOW + timedelta(hours=1), translator=translator) == issue
     assert prepare_issue(config, run, object(), NOW + timedelta(hours=2)) == issue
     assert len(gemini.calls) == 1
+
+
+def test_an_issue_translates_the_titles_it_publishes_and_saves_them_with_itself(monkeypatch):
+    config = load_config(ROOT / "config")
+    config = Config(
+        config.settings | {"max_items": config.settings["max_items"] | {"releases": 2}},
+        config.watchlist,
+        (Source("github_changelog", "GitHub Changelog", "releases", "rss", "https://example.com"),),
+    )
+    # Every title was published at the same moment, so the publication limit keeps the last one out
+    # of the issue, and Gemini never sees it.
+    candidates = [_release(title, number) for number, title in enumerate((DOCKER, BILLING, EXPIRED), start=1)]
+    monkeypatch.setitem(COLLECTORS, "releases", lambda *args: Collection(candidates, {}))
+    gemini = Gemini(EXPIRED_JA, BILLING_JA)
+    translator, _ = _recorded(gemini)
+    run = state.new_state()
+
+    issue = prepare_issue(config, run, object(), NOW, translator=translator)
+
+    assert gemini.sent() == [EXPIRED, BILLING]
+    # The issue lists what it chose, newest first.
+    assert [(entry.title, entry.title_ja) for entry in issue.entries] == [(EXPIRED, EXPIRED_JA), (BILLING, BILLING_JA)]
+    assert [value["title_ja"] for value in run["digests"]["2026-12-07"]["entries"]] == [EXPIRED_JA, BILLING_JA]
+    note = "タイトルの日本語訳はGemini APIによる機械翻訳です。"
+    # Discord escapes Markdown punctuation, so look for a title without any.
+    assert any(BILLING_JA in part["content"] and note in part["content"] for part in run["discord"]["2026-12-07"])
+    # The same day again: the saved issue is final, so nothing is translated a second time.
+    assert prepare_issue(config, run, object(), NOW + timedelta(hours=1), translator=translator) == issue
+    assert len(gemini.calls) == 1
+
+
+def test_a_dry_run_previews_the_release_titles_a_new_issue_would_translate(monkeypatch, capsys, tmp_path: Path):
+    root = tmp_path / "tech-feed"
+    shutil.copytree(ROOT / "config", root / "config")
+    (root / "data").mkdir()
+    run = state.new_state()
+    run["digests"][TODAY.isoformat()] = state.digest_record(Digest(
+        TODAY, datetime.now(UTC), (), {"cve_list_v5": "CVE"},
+    ))
+    path = root / "data" / "state.json"
+    state.save(path, run)
+    before = path.read_bytes()
+    # Ten changelog entries were collected just now; an issue publishes eight of them.
+    fresh = [_release(f"Title {number}", number) for number in range(10)]
+    gemini = Gemini(*(f"これはタイトル{number}の日本語訳です" for number in range(8)))
+
+    def prepared(config, run_state, client, now, *, refresh, translator, collected):
+        assert refresh is True
+        collected["releases"] = fresh
+        return state.digest_from_record(run_state["digests"][TODAY.isoformat()])
+
+    monkeypatch.setattr("src.main.ROOT", root)
+    monkeypatch.setattr("src.main.prepare_issue", prepared)
+    monkeypatch.setattr("src.main._http", lambda config: gemini)
+    monkeypatch.setenv(translation.KEY_VARIABLE, KEY)
+
+    assert _prepare(argparse.Namespace(dry_run=True, republish=False)) == 0
+
+    assert gemini.sent() == [f"Title {number}" for number in range(8)]
+    printed = capsys.readouterr().out
+    assert printed.startswith(
+        "=== 翻訳確認（保存されません） ===\nTitle 0\n  EN: Title 0\n  JA: これはタイトル0の日本語訳です\n"
+        "Title 1\n  EN: Title 1\n  JA: これはタイトル1の日本語訳です\n"
+    )
+    assert "Title 8" not in printed  # the publication limit kept two out
+    assert path.read_bytes() == before and not (root / "docs").exists()
 
 
 TODAY = datetime.now(UTC).astimezone(ZoneInfo("Asia/Tokyo")).date()

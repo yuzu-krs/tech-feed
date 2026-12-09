@@ -6,7 +6,6 @@ from src.collectors.security import credits
 from src.formatters.common import (
     ARENA_DATASET,
     CC_BY,
-    TRANSLATION_NOTE,
     clean_text,
     daily_title,
     facts,
@@ -15,7 +14,7 @@ from src.formatters.common import (
     ranking_title,
     ranking_url,
     sections,
-    translated,
+    translation_note,
 )
 from src.models import Benchmark, Digest, Entry
 
@@ -111,7 +110,7 @@ def _credit(entries: tuple[Entry, ...]) -> str:
             part += f"（{_escape(notice, 400)}）"
         parts.append(part)
     line = f"出典 {'・'.join(parts)}"
-    return f"{line}。{TRANSLATION_NOTE}" if translated(entries) else line
+    return f"{line}。{note}" if (note := translation_note("security", entries)) else line
 
 
 def _sections(digest: Digest, title: str) -> Iterator[tuple[str, list[str]]]:
@@ -134,7 +133,8 @@ def _sections(digest: Digest, title: str) -> Iterator[tuple[str, list[str]]]:
                 lines.append(f"・{link}")
             else:
                 skipped_links += 1
-        if credit := (_credit(entries) if category == "security" else ""):
+        # The section ends with the credit it owes, and with the note that its text is machine translated.
+        if credit := (_credit(entries) if category == "security" else translation_note(category, entries)):
             lines.append(credit)
         if lines:
             yield header, lines

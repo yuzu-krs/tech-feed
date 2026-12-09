@@ -4,7 +4,8 @@ This calls the API, so the usual test run leaves it out. The workflow runs it
 on a dry run, with the key in the environment: `python -m pytest -q -s -m live`.
 It prints every translation beside its source, because what a check can read
 of Japanese text is narrow: it looks for the words that carry whether
-authentication is needed, a condition, a version or a negation.
+authentication is needed, a condition, a version or a negation, and for the
+product a changelog title is about.
 """
 
 import os
@@ -73,13 +74,20 @@ TOO_LONG = ("CVE-2024-3400",
             "privileges on the firewall.",
             (("認証",), ("PAN-OS",), ("root",)))
 NEGATED = re.compile(r"ない|せず|ずに|ません")
+# Titles of GitHub's changelog. With each go the words its Japanese must contain: one of each group.
+TITLES = [
+    ("Dependabot self-hosted runners will require Docker 23+", (("Docker",), ("必要", "必須"))),
+    ("Secret scanning for GitHub Actions workflow logs is generally available",
+     (("GitHub Actions",), ("利用可能", "一般提供", "提供開始", "GA"))),
+    ("Dependabot alerts now pause on inactive repositories", (("Dependabot",), ("一時停止", "停止", "ポーズ"))),
+    ("New GitHub Apps and OAuth apps require expiring user tokens",
+     (("GitHub Apps",), ("期限", "失効"))),
+]
 
 
-@pytest.mark.skipif(not os.environ.get(translation.KEY_VARIABLE), reason="GEMINI_API_KEY is not set")
-def test_real_statements_keep_their_meaning():
+def _live_translator(events: list) -> translation.Translator:
     settings = load_config(ROOT / "config").settings
-    events = []
-    translator = translation.Translator(
+    return translation.Translator(
         HttpClient(
             timeout=settings["http"]["timeout_seconds"], attempts=settings["http"]["attempts"],
             max_wait=settings["http"]["max_wait_seconds"],
@@ -89,6 +97,18 @@ def test_real_statements_keep_their_meaning():
         timeout=settings["translation"]["timeout_seconds"],
         log=lambda event, **fields: events.append((event, fields)),
     )
+
+
+def _outcome(events: list) -> str:
+    """Why a whole request failed, when one did."""
+    return "; ".join(f"{fields.get('model', '')} {fields['reason']}".strip() for event, fields in events
+                     if event in {"translation_unanswered", "translation_failed"})
+
+
+@pytest.mark.skipif(not os.environ.get(translation.KEY_VARIABLE), reason="GEMINI_API_KEY is not set")
+def test_real_statements_keep_their_meaning():
+    events = []
+    translator = _live_translator(events)
     statements = (*STATEMENTS, TOO_LONG)
 
     def entry(cve: str, statement: str) -> Entry:
@@ -101,9 +121,7 @@ def test_real_statements_keep_their_meaning():
     localized = translator.localize(entries)
 
     refused = {fields["id"]: fields["reason"] for event, fields in events if event == "translation_rejected"}
-    # Why a whole request failed, when one did.
-    outcome = "; ".join(f"{fields.get('model', '')} {fields['reason']}".strip() for event, fields in events
-                        if event in {"translation_unanswered", "translation_failed"})
+    outcome = _outcome(events)
     problems = []
     for index, (cve, statement, expected) in enumerate(statements):
         source, japanese = asked[index], localized[index].summary_ja
@@ -118,4 +136,27 @@ def test_real_statements_keep_their_meaning():
                     problems.append(f"{cve}: none of {'/'.join(group)} in the Japanese")
             if " not " in statement and not NEGATED.search(japanese):
                 problems.append(f"{cve}: the source negates something and the Japanese does not")
+    assert not problems, "\n".join(problems)
+
+
+@pytest.mark.skipif(not os.environ.get(translation.KEY_VARIABLE), reason="GEMINI_API_KEY is not set")
+def test_real_changelog_titles_keep_their_subject():
+    events = []
+    entries = tuple(
+        Entry("releases", "github_changelog", title, "https://blog.github.com/changelog/", f"url:{index}", NOW)
+        for index, (title, _) in enumerate(TITLES)
+    )
+
+    localized = _live_translator(events).localize(entries)
+
+    refused = {fields["id"]: fields["reason"] for event, fields in events if event == "translation_rejected"}
+    outcome = _outcome(events)
+    problems = []
+    for (title, expected), entry in zip(TITLES, localized):
+        japanese = entry.title_ja
+        print(f"\n  EN: {title}\n  JA: {japanese or '(not translated: ' + refused.get(title, outcome) + ')'}")
+        if not japanese:
+            problems.append(f"{title!r} was not translated: {refused.get(title, outcome)}")
+        elif any(not any(word in japanese for word in group) for group in expected):
+            problems.append(f"{title!r}: the Japanese lacks a word of each group {expected}")
     assert not problems, "\n".join(problems)

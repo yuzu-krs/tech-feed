@@ -12,7 +12,7 @@ http:
   attempts: 3
   max_wait_seconds: 120
 translation:
-  # Security News の英語の概要を日本語に翻訳する Gemini API のモデル。
+  # Security News の英語の概要と Release News の英語のタイトルを日本語に翻訳する Gemini API のモデル。
   # 無料枠で使えるモデル（料金表で Input / Output が Free of charge と示されるもの）を先頭から順に試し、
   # 応答がない場合は次のモデルで翻訳します。
   # https://ai.google.dev/gemini-api/docs/pricing

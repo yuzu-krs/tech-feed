@@ -202,6 +202,9 @@ sources:
     kind: rss
     url: https://blog.github.com/changelog/feed/
 
+# GitHub Releases は無効。公開リポジトリのリリースは監視せず、Release News には
+# GitHub Changelog だけを掲載する。監視を再開するときは enabled を true に戻す
+# （監視先は watchlist.yml の github_repositories）。
 github_releases:
-  enabled: true
+  enabled: false
   name: GitHub Releases

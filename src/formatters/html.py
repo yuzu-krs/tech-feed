@@ -6,7 +6,6 @@ from src.collectors.security import credits
 from src.formatters.common import (
     ARENA_DATASET,
     CC_BY,
-    TRANSLATION_NOTE,
     clean_text,
     facts,
     item_text,
@@ -14,7 +13,7 @@ from src.formatters.common import (
     ranking_title,
     ranking_url,
     sections,
-    translated,
+    translation_note,
 )
 from src.models import Benchmark, Digest, Entry
 
@@ -86,6 +85,8 @@ def render(digest: Digest) -> str:
         )
         blocks.append(f"<ul>{items}</ul>")
         if credit := _credit(entries):
-            # The same section states it when its overviews are machine translated.
-            blocks.append(credit + (f"<p>{escape(TRANSLATION_NOTE)}</p>" if translated(entries) else ""))
+            blocks.append(credit)
+        # The same section states when its text is machine translated.
+        if note := translation_note(category, entries):
+            blocks.append(f"<p>{escape(note)}</p>")
     return "".join(blocks)

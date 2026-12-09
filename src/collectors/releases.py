@@ -7,6 +7,9 @@ from src.collectors.rss import acquisition_cutoff, feed_entries, item_date, item
 from src.http import HttpClient
 from src.models import Collection, Entry, Source
 
+# How a GitHub Release's key begins: its title names a repository and a version, not a sentence.
+RELEASE_KEY = "release:"
+
 
 def collect(source: Source, client: HttpClient, state: dict, now: datetime) -> Collection:
     cutoff = acquisition_cutoff(state, now)
@@ -35,7 +38,7 @@ def collect(source: Source, client: HttpClient, state: dict, now: datetime) -> C
                 .removesuffix("/releases.atom").casefold()
             ):
                 continue
-            key = f"release:{prefix.casefold()}:{unquote(tag)}"
+            key = f"{RELEASE_KEY}{prefix.casefold()}:{unquote(tag)}"
             title = f"{prefix} {title}"
             aliases = (*aliases, f"url:{url}")
         entries.append(

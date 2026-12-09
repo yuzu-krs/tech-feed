@@ -33,6 +33,9 @@ class Entry:
     # The overview in Japanese: empty for an upstream overview that is already
     # Japanese or when Gemini could not translate the English one.
     summary_ja: str = ""
+    # The title in Japanese for a Release News entry written in English: empty
+    # when Gemini could not translate it, and the issue shows the English title.
+    title_ja: str = ""
     products: tuple[str, ...] = ()
     cvss: int = 0
     # How that score was rated: the CVSS version, the provider that published it and its vector.

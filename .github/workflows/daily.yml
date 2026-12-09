@@ -71,9 +71,9 @@ jobs:
           else
             python -m src.main prepare
           fi
-      # Reads real CVE statements through the free-tier API and prints each translation
-      # beside its source. It calls an outside service, so it never guards a delivery.
-      - name: Translate real vulnerability statements through the Gemini API
+      # Reads real CVE statements and changelog titles through the free-tier API and prints each
+      # translation beside its source. It calls an outside service, so it never guards a delivery.
+      - name: Translate real vulnerability statements and changelog titles through the Gemini API
         if: inputs.dry_run == true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

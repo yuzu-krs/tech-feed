@@ -1,9 +1,10 @@
-"""Japanese overviews for the Security News of a daily issue.
+"""Japanese for the English text of a daily issue.
 
-Gemini translates the English overviews of the vulnerabilities an issue will
-publish. An entry keeps its English overview whenever translation is not
-possible: no API key, an API error, a malformed reply, or a reply that does not
-carry the original's product names, versions and identifiers.
+Gemini translates the English overviews of the vulnerabilities and the English
+titles of the changelog entries an issue will publish. An entry keeps its
+English whenever translation is not possible: no API key, an API error, a
+malformed reply, or a reply that does not carry the original's product names,
+versions and identifiers.
 """
 
 import json
@@ -12,6 +13,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
+from src.collectors.releases import RELEASE_KEY
 from src.collectors.security import MAX_OVERVIEW, SENTENCE_END, concise
 from src.formatters.common import clean_text, facts, mentions
 from src.http import HttpClient, HttpError
@@ -32,7 +34,8 @@ BUDGET_SECONDS = 300
 _CROWDED = frozenset({408, 429, 500, 502, 503, 504})
 _clock = time.monotonic
 INSTRUCTIONS = """\
-あなたは脆弱性情報の英日翻訳者です。利用者から JSON の配列で英語の脆弱性の概要が渡されます。
+あなたは技術情報の英日翻訳者です。利用者から JSON の配列で英語の文が渡されます。
+要素は脆弱性の概要か、GitHub の変更履歴（Changelog）の記事タイトルです。
 配列の各要素を日本語に翻訳し、同じ要素数・同じ順序の JSON の文字列配列だけを返してください。
 
 - 各要素は原文の内容だけを訳します。説明、訳注、前置き、まとめは書かない。原文にない情報を補足・推測せず、原文の情報を省略・要約しない。
@@ -42,6 +45,7 @@ INSTRUCTIONS = """\
 - 原文が略語ではなく語を展開して書いている場合は、次の定訳で訳す。原文にない語（remote など）を付け加えない: remote code execution はリモートコード実行、arbitrary code execution は任意のコード実行、remote attacker はリモートの攻撃者、privilege escalation は権限昇格、authentication bypass は認証バイパス、denial of service はサービス拒否、SQL injection は SQL インジェクション、cross-site scripting はクロスサイトスクリプティング、path traversal はパストラバーサル、information disclosure は情報漏洩。
 - 文体は「〜される」「〜おそれがある」のようないい切る報告調で、簡潔に書く。条件・理由・逆接の節の後には読点「、」を置く。改行は入れず、1 つの段落にする。
 - 原文が「…」で終わる途中の文なら、訳も途中で「…」で終え、続きを作らない。
+- 記事タイトル（GitHub の機能の追加・変更・提供開始を知らせる見出し）では、次に従う。製品名・機能名（GitHub Actions、Dependabot、Copilot、Codespaces、secret scanning など）は原文の表記のまま残し、それ以外を日本語に訳す。見出しの形を保って簡潔に書き、「〜が利用可能になりました」「〜が必要になります」のように伝える調にする。末尾に句点を付けず、説明・訳注・前置きを書かない。バージョン番号・日付・略語は原文のまま残す。
 """
 _JAPANESE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 _MARKUP = re.compile(r"[*#`~<>[\]{}|_]")
@@ -104,16 +108,20 @@ def _protected(source: str) -> set[str]:
     }
 
 
-def _fault(source: str, text: str, products: tuple[str, ...]) -> str:
+def _fault(
+    source: str, text: str, products: tuple[str, ...] = (), fits: int | None = MAX_OVERVIEW
+) -> str:
     """Why a translation cannot stand in for its source; an empty string when it can.
 
     This reads the reply, not its meaning: it catches a reply that is not
     Japanese, is far shorter or longer than its source, grew markup or a link,
     or lost a version, an identifier or a product name the source states.
+    An issue cuts an overview to `fits` characters; a title is shown whole.
     """
     if text.casefold() == source.casefold() or not _JAPANESE.search(text):
         return "not_japanese"
-    if not max(8, len(source) // 5) <= len(text) <= min(MAX_OVERVIEW, 2 * len(source) + 40):
+    longest = 2 * len(source) + 40
+    if not max(8, len(source) // 5) <= len(text) <= (longest if fits is None else min(fits, longest)):
         return "length"
     if set(_MARKUP.findall(text)) - set(_MARKUP.findall(source)):
         return "markup"
@@ -149,7 +157,15 @@ def _statement(entry: Entry) -> str:
 
 
 def _source(entry: Entry) -> str:
-    """The English overview to translate, with the affected product in front when the text does not name it."""
+    """The English text to translate: a changelog entry's title, or a vulnerability's overview.
+
+    The overview is what the issue shows, with the affected product in front
+    when the text does not name it.
+    """
+    if entry.category == "releases":
+        # A GitHub Release names its repository and version: there is no English to translate.
+        title = clean_text(entry.title)
+        return title if title and not entry.key.startswith(RELEASE_KEY) and not _JAPANESE.search(title) else ""
     text = _statement(entry) if entry.summary else ""
     products = [clean_text(product) for product in entry.products if clean_text(product)]
     if text and products and not any(mentions(text, product) for product in products):
@@ -203,11 +219,11 @@ class Translator:
         self._sleep = sleep
 
     def localize(self, entries: Sequence[Entry]) -> tuple[Entry, ...]:
-        """Japanese overviews for the security entries; every other entry passes through.
+        """Japanese for the English of security overviews and release titles; every other entry passes through.
 
-        An overview already in Japanese is used as it is. One request carries
-        all the overviews, to the first model that answers; an entry whose
-        overview was not translated keeps its English one.
+        An overview or title already in Japanese is used as it is. One request
+        carries all the English, to the first model that answers; an entry whose
+        text was not translated keeps its English one.
         """
         sources = [_source(entry) for entry in entries]
         wanted = [index for index, source in enumerate(sources) if source]
@@ -253,12 +269,16 @@ class Translator:
         rejected = 0
         for index, reply in zip(wanted, replies):
             entry, text = entries[index], clean_text(reply)
-            if fault := _fault(sources[index], text, entry.products):
+            title = entry.category == "releases"
+            if title:
+                text = text.rstrip("。")  # a title carries no closing period, whatever Gemini added
+            if fault := _fault(sources[index], text, () if title else entry.products,
+                               None if title else MAX_OVERVIEW):
                 rejected += 1
                 self._log("translation_rejected", id=entry.title, reason=fault, source=sources[index],
                           japanese=text)
                 continue
-            localized[index] = replace(entry, summary_ja=text)
+            localized[index] = replace(entry, **{"title_ja" if title else "summary_ja": text})
             self._log("translation_item", id=entry.title, source=sources[index], japanese=text)
         self._log("translation_ok", model=model, translated=len(wanted) - rejected, rejected=rejected)
         return tuple(localized)

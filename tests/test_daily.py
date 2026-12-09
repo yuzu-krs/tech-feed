@@ -1,6 +1,8 @@
 from copy import deepcopy
 from dataclasses import replace
 from datetime import date, datetime, timedelta
+from pathlib import Path
+from shutil import copy
 from xml.etree import ElementTree
 
 from src import state
@@ -35,6 +37,25 @@ def test_news_scope_is_limited_to_three_publishers():
     assert {value.name for value in news_sources} == {"Zenn", "Qiita", "GIGAZINE"}
     assert len([value for value in news_sources if value.kind == "zenn"]) == 8
     assert config.settings["max_items"]["news"] == 12
+
+
+def test_release_news_comes_from_the_github_changelog_alone(tmp_path: Path):
+    config = load_config(ROOT / "config")
+    assert [(value.name, value.kind) for value in config.sources if value.category == "releases"] == [
+        ("GitHub Changelog", "rss"),
+    ]
+    # The watched repositories stay listed, so switching GitHub Releases back on restores them.
+    for name in ("sources.yml", "settings.yml", "watchlist.yml"):
+        copy(ROOT / "config" / name, tmp_path / name)
+    sources = tmp_path / "sources.yml"
+    sources.write_text(
+        sources.read_text(encoding="utf-8").replace("github_releases:\n  enabled: false", "github_releases:\n  enabled: true"),
+        encoding="utf-8",
+    )
+    enabled = load_config(tmp_path)
+    assert {value.options["repo"] for value in enabled.sources if value.kind == "github_release"} == set(
+        enabled.watchlist["github_repositories"]
+    )
 
 
 def test_model_precedence_and_limit_do_not_carry_over():
@@ -144,6 +165,13 @@ def test_advisory_details_and_older_records_survive_storage():
     stored = state.entry_record(detail)
     del stored["summary"], stored["summary_ja"], stored["products"], stored["cvss"]
     assert state.entry_from_record(stored) == replace(detail, summary="", summary_ja="", products=(), cvss=0)
+    release = Entry("releases", "github_changelog", "Title", "https://example.com/changelog", "url:x", NOW,
+                    title_ja="タイトル")
+    assert state.entry_from_record(state.entry_record(release)) == release
+    # An issue saved before titles were translated holds no Japanese title.
+    saved = state.entry_record(release)
+    del saved["title_ja"]
+    assert state.entry_from_record(saved) == replace(release, title_ja="")
 
 
 def test_publication_fingerprint_covers_the_feed_and_the_page():

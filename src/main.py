@@ -304,7 +304,7 @@ def _workflow_output(values: dict[str, str]) -> None:
 
 
 def _translations(events: list) -> str:
-    """The Japanese overviews Gemini gave during a dry run, beside the English they translate."""
+    """The Japanese Gemini gave during a dry run, beside the English it translates."""
     pairs = [
         (fields["id"], fields["source"], fields["japanese"])
         for event, fields in events
@@ -336,11 +336,12 @@ def _prepare(args: argparse.Namespace) -> int:
     publication = _publication(issue, config.settings["feed_url"])
     if args.dry_run:
         if issue is not None:
-            if saved and fresh.get("security"):
+            if saved and (fresh.get("security") or fresh.get("releases")):
                 # A saved issue is final and is never translated, so the dry run shows
-                # what a new issue would make of the vulnerabilities collected now.
-                ranked = security.merge(fresh["security"])
-                translator.localize(tuple(ranked[: config.settings["max_items"]["security"]]))
+                # what a new issue would translate of what was collected now.
+                ranked = security.merge(fresh.get("security", []))[: config.settings["max_items"]["security"]]
+                titles = sorted(fresh.get("releases", []), key=lambda entry: entry.published_at, reverse=True)
+                translator.localize((*ranked, *titles[: config.settings["max_items"]["releases"]]))
             preview = "\n\n".join(
                 part for part in (_translations(events), "\n".join(render_chunks(issue))) if part
             )

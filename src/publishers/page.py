@@ -10,7 +10,6 @@ from src.formatters.common import (
     CC_BY,
     FEED_DESCRIPTION,
     FEED_TITLE,
-    TRANSLATION_NOTE,
     clean_text,
     daily_title,
     facts,
@@ -19,7 +18,7 @@ from src.formatters.common import (
     ranking_url,
     safe_url,
     sections,
-    translated,
+    translation_note,
 )
 from src.models import Benchmark, Digest, Entry
 
@@ -337,9 +336,7 @@ def _credit(entries: tuple[Entry, ...]) -> str:
         elif notice:
             part += f"（{_text(notice)}）"
         parts.append(part)
-    credit = f'<p class="credit">出典 {"・".join(parts)}</p>'
-    # The same section says when Gemini translated its overviews.
-    return credit + (f'<p class="credit">{_text(TRANSLATION_NOTE)}</p>' if translated(entries) else "")
+    return f'<p class="credit">出典 {"・".join(parts)}</p>'
 
 
 def _ranking(benchmark: Benchmark) -> str:
@@ -362,6 +359,9 @@ def _item(entry: Entry, digest: Digest) -> str:
     if entry.category == "news":
         # AI News reads "Zenn: 記事タイトル"; the title itself stays as the publisher wrote it.
         title = f'<span class="source">{_text(digest.source_names.get(entry.source, entry.source))}</span>: {title}'
+    elif entry.category == "releases" and entry.title_ja:
+        # A release whose English title Gemini translated reads in Japanese.
+        title = _text(entry.title_ja)
     return f'<li><a href="{escape(entry.url, quote=True)}" rel="noopener noreferrer">{title}</a></li>'
 
 
@@ -420,6 +420,9 @@ def _section(digest: Digest, category: str, heading: str, entries: tuple[Entry, 
         parts.append(_credit(entries))
     else:
         parts.append('<ul class="links">' + "".join(_item(entry, digest) for entry in entries) + "</ul>")
+    if note := translation_note(category, entries):
+        # The section ends by saying when Gemini translated its English text.
+        parts.append(f'<p class="credit">{_text(note)}</p>')
     parts.append("</section>")
     return "".join(parts)
 

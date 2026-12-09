@@ -52,9 +52,15 @@ def safe_url(value: str) -> bool:
 
 
 def item_text(entry: Entry, digest: Digest) -> str:
-    """The text of an entry's link. AI News names the publisher first; titles stay as published."""
+    """The text of an entry's link.
+
+    AI News names the publisher first; titles stay as published. A release
+    whose English title Gemini translated reads in Japanese.
+    """
     if entry.category == "news":
         return f"{digest.source_names.get(entry.source, entry.source)}: {entry.title}"
+    if entry.category == "releases" and entry.title_ja:
+        return entry.title_ja
     return entry.title
 
 
@@ -156,11 +162,20 @@ def mentions(text: str, product: str) -> bool:
 
 
 TRANSLATION_NOTE = "概要の日本語訳はGemini APIによる機械翻訳です。"
+TITLE_TRANSLATION_NOTE = "タイトルの日本語訳はGemini APIによる機械翻訳です。"
 
 
-def translated(entries) -> bool:
-    """Whether Gemini translated any overview of these entries."""
-    return any(entry.summary_ja for entry in entries)
+def translation_note(category: str, entries) -> str:
+    """What a section states at its end when Gemini translated any of its English text.
+
+    Nothing is stated for a section where every entry stayed in English, and
+    for a category Gemini does not translate.
+    """
+    if category == "security" and any(entry.summary_ja for entry in entries):
+        return TRANSLATION_NOTE
+    if category == "releases" and any(entry.title_ja for entry in entries):
+        return TITLE_TRANSLATION_NOTE
+    return ""
 
 
 def facts(entry: Entry) -> Vulnerability:

@@ -378,6 +378,70 @@ def test_a_translated_overview_reads_the_same_in_the_feed_the_page_and_discord()
     assert note not in "\n".join(render_chunks(plain))
 
 
+DOCKER = "Dependabot self-hosted runners will require Docker 23+"
+DOCKER_JA = "DependabotのセルフホストランナーにはDocker 23以降が必要になります"
+BILLING = "Billing contact email verification is now available"
+
+
+def _release(number: int, title: str, title_ja: str = "") -> Entry:
+    url = f"https://blog.github.com/changelog/{number}"
+    return Entry("releases", "github_changelog", title, url, f"url:{url}", NOW, title_ja=title_ja)
+
+
+def test_a_translated_release_title_reads_the_same_in_the_feed_the_page_and_discord():
+    translated = _release(1, DOCKER, DOCKER_JA)
+    english = _release(2, BILLING)  # a title Gemini could not translate stays English
+    hostile = _release(3, "Billing <b>")  # upstream text, escaped like any title
+    # Release News lists what the issue chose, newest first.
+    digest = Digest(NOW.date(), NOW, (translated, english, hostile), {"github_changelog": "GitHub Changelog"})
+    description = ElementTree.fromstring(rss.render(digest, FEED_URL)).findtext("./channel/item/description")
+    raw = page.render(digest, FEED_URL)
+    page_html = raw.decode("utf-8")
+    markdown = "\n".join(render_chunks(digest))
+    note = "タイトルの日本語訳はGemini APIによる機械翻訳です。"
+    links = tuple(f"https://blog.github.com/changelog/{number}" for number in (1, 2, 3))
+
+    # Release News is the last section, and it ends with the note once anything in it was translated.
+    assert description.endswith(
+        f'<h3>🚀 Release News｜GitHub Changelog</h3><ul>'
+        f'<li><a href="{links[0]}">{DOCKER_JA}</a></li>'
+        f'<li><a href="{links[1]}">{BILLING}</a></li>'
+        f'<li><a href="{links[2]}">Billing &lt;b&gt;</a></li></ul><p>{note}</p>'
+    )
+    assert (
+        '<section class="section cat-releases" aria-labelledby="2026-12-06-releases">'
+        '<h3 id="2026-12-06-releases"><span class="icon" aria-hidden="true">🚀</span>'
+        '<span class="name">Release News</span><span class="origin">GitHub Changelog</span></h3>'
+        f'<ul class="links"><li><a href="{links[0]}" rel="noopener noreferrer">{DOCKER_JA}</a></li>'
+        f'<li><a href="{links[1]}" rel="noopener noreferrer">{BILLING}</a></li>'
+        f'<li><a href="{links[2]}" rel="noopener noreferrer">Billing &lt;b&gt;</a></li></ul>'
+        f'<p class="credit">{note}</p></section>' in page_html
+    )
+    assert markdown.endswith(
+        "**🚀 Release News｜GitHub Changelog**\n"
+        f"・[{DOCKER_JA}]({links[0]})\n・[{BILLING}]({links[1]})\n・[Billing \\<b\\>]({links[2]})\n{note}"
+    )
+    assert description.count(note) == 1 and page_html.count(note) == 1 and markdown.count(note) == 1
+    # Security News states what it translates of its own text; Release News never shows its English beside the Japanese.
+    assert "概要の日本語訳" not in description and DOCKER not in description and DOCKER not in page_html
+
+    # A translation Gemini gave is upstream text too: the page and the feed carry it escaped.
+    unsafe = Digest(NOW.date(), NOW, (_release(4, BILLING, HOSTILE),), {"github_changelog": "GitHub Changelog"})
+    for output in (
+        ElementTree.fromstring(rss.render(unsafe, FEED_URL)).findtext("./channel/item/description"),
+        page.render(unsafe, FEED_URL).decode("utf-8"),
+    ):
+        assert all(markup not in output for markup in RAW_MARKUP) and "&lt;script&gt;alert(1)" in output
+
+    # Without a translation, nothing claims one.
+    plain = Digest(NOW.date(), NOW, (english,), {"github_changelog": "GitHub Changelog"})
+    for output in (rss.render(plain, FEED_URL).decode("utf-8"), page.render(plain, FEED_URL).decode("utf-8"),
+                   "\n".join(render_chunks(plain))):
+        assert note not in output and BILLING in output
+    document = Document(raw)
+    assert document.errors == [] and document.stack == []
+
+
 def test_an_issue_saved_with_a_single_ranking_still_opens():
     legacy = {
         "day": "2026-12-05", "published_at": NOW.isoformat(), "entries": [], "source_names": {},
