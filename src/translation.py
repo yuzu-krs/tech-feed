@@ -58,14 +58,21 @@ TITLE_INSTRUCTIONS = """\
 - 製品名・機能名（GitHub Actions、Dependabot、Copilot、Codespaces、secret scanning など）と略語（API、REST など）は原文の表記のまま残す。
 - バージョン番号・日付・リポジトリ名は原文のまま残す。
 - 「〜が利用可能になりました」「〜が必要になります」「〜が追加されました」のように、簡潔に伝える調で書く。末尾に句点を付けず、改行を入れない。
-- 例: 「Copilot usage metrics API adds user pull request activity」は「Copilotの使用状況メトリクスAPIにユーザーのプルリクエスト活動が追加されました」、「Repository code coverage view is now in public preview」は「リポジトリのコードカバレッジビューがパブリックプレビューで利用可能になりました」。
 """
 _JAPANESE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 # What is translated, in this order: the category of its entries, the field its
-# Japanese is kept in, and the instructions the request carries.
+# Japanese is kept in, the instructions the request carries, and the exchange it
+# opens with when the model needs one to copy. Asked alone, a title the model
+# took for a row of product names came back in English.
+TITLE_EXAMPLES = (
+    ("Copilot usage metrics API adds user pull request activity",
+     "Repository code coverage view is now in public preview"),
+    ("Copilotの使用状況メトリクスAPIにユーザーのプルリクエスト活動が追加されました",
+     "リポジトリのコードカバレッジビューがパブリックプレビューで利用可能になりました"),
+)
 REQUESTS = (
-    ("security", "summary_ja", INSTRUCTIONS),
-    ("releases", "title_ja", TITLE_INSTRUCTIONS),
+    ("security", "summary_ja", INSTRUCTIONS, ()),
+    ("releases", "title_ja", TITLE_INSTRUCTIONS, TITLE_EXAMPLES),
 )
 _MARKUP = re.compile(r"[*#`~<>[\]{}|_]")
 _LINK = re.compile(r"https?://")
@@ -247,7 +254,7 @@ class Translator:
         model that answers; a title that came back in English is asked for
         again. An entry whose text was not translated keeps its English one.
         """
-        sources = {category: [_source(entry, category) for entry in entries] for category, _, _ in REQUESTS}
+        sources = {category: [_source(entry, category) for entry in entries] for category, *_ in REQUESTS}
         if not any(any(texts) for texts in sources.values()):
             self._log("translation_skipped", reason="nothing_to_translate")
             return tuple(entries)
@@ -256,14 +263,14 @@ class Translator:
             return tuple(entries)
         localized = tuple(entries)
         deadline = _clock() + BUDGET_SECONDS
-        for category, field, instructions in REQUESTS:
+        for category, field, instructions, examples in REQUESTS:
             pending = [index for index, text in enumerate(sources[category]) if text]
             for _ in range(TITLE_ASKS if field == "title_ja" else 1):
                 if not pending:
                     break
                 # Only what this issue publishes reaches Gemini.
                 answered = self._answered(
-                    category, [sources[category][index] for index in pending], instructions, deadline
+                    category, [sources[category][index] for index in pending], instructions, deadline, examples
                 )
                 if answered is None:
                     break
@@ -274,7 +281,7 @@ class Translator:
         return localized
 
     def _answered(
-        self, category: str, asked: list[str], instructions: str, deadline: float
+        self, category: str, asked: list[str], instructions: str, deadline: float, examples: tuple
     ) -> tuple[str, list[str]] | None:
         """The first model that answers, with its translations in the order they were requested.
 
@@ -289,7 +296,7 @@ class Translator:
                     reason = "out of time"
                     break
                 try:
-                    replies = self._ask(model, asked, instructions)
+                    replies = self._ask(model, asked, instructions, examples)
                     if len(replies) != len(asked):
                         raise ValueError("reply does not match the request")
                 except Exception as exc:  # Translating is optional: no failure may stop the issue.
@@ -331,10 +338,15 @@ class Translator:
                   rejected=rejected)
         return tuple(localized)
 
-    def _ask(self, model: str, sources: list[str], instructions: str) -> list[str]:
+    def _ask(self, model: str, sources: list[str], instructions: str, examples: tuple) -> list[str]:
+        def turn(role: str, texts) -> dict:
+            return {"role": role, "parts": [{"text": json.dumps(list(texts), ensure_ascii=False)}]}
+
+        contents = [turn(role, texts) for role, texts in zip(("user", "model"), examples)]
+        contents.append(turn("user", sources))
         request = {
             "systemInstruction": {"parts": [{"text": instructions}]},
-            "contents": [{"role": "user", "parts": [{"text": json.dumps(sources, ensure_ascii=False)}]}],
+            "contents": contents,
             "generationConfig": {
                 "temperature": 0,
                 "maxOutputTokens": MAX_OUTPUT_TOKENS,

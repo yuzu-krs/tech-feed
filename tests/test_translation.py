@@ -97,8 +97,10 @@ class Rounds(Gemini):
 
 
 def _asked(gemini: Gemini) -> list[list[str]]:
-    """What each request carried, in order."""
-    return [json.loads(json.loads(call["body"])["contents"][0]["parts"][0]["text"]) for call in gemini.calls]
+    """What each request asked for, in order: its last turn, without the exchange it opens with."""
+    return [
+        json.loads(json.loads(call["body"])["contents"][-1]["parts"][0]["text"]) for call in gemini.calls
+    ]
 
 
 def _recorded(
@@ -215,6 +217,12 @@ def test_english_release_titles_are_asked_about_on_their_own_after_the_overviews
     instructions = [json.loads(call["body"])["systemInstruction"]["parts"][0]["text"] for call in gemini.calls]
     assert "脆弱性情報の英日翻訳者" in instructions[0] and "Changelog" in instructions[1]
     assert all(call["headers"]["x-goog-api-key"] == KEY for call in gemini.calls)
+    # The request about titles opens with an exchange the model can copy; the one about overviews does not.
+    turns = json.loads(gemini.calls[1]["body"])["contents"]
+    assert [turn["role"] for turn in turns] == ["user", "model", "user"]
+    assert json.loads(turns[0]["parts"][0]["text"]) == list(translation.TITLE_EXAMPLES[0])
+    assert json.loads(turns[1]["parts"][0]["text"]) == list(translation.TITLE_EXAMPLES[1])
+    assert [turn["role"] for turn in json.loads(gemini.calls[0]["body"])["contents"]] == ["user"]
     assert result == (
         replace(docker, title_ja=DOCKER_JA), replace(vulnerability, summary_ja=UPLOAD_JA), tag,
         replace(billing, title_ja=BILLING_JA), japanese, _news(5),

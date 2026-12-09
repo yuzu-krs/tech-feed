@@ -157,13 +157,21 @@ def test_real_changelog_titles_keep_their_subject():
     alone = [translator.localize(entries[number:number + 1])[0].title_ja for number in range(len(entries))]
     refused.update({fields["id"]: fields["reason"] for event, fields in events if event == "translation_rejected"})
     outcome = _outcome(events)
+    # What the model answered a title that was refused, so that a refusal can be read.
+    refusals = "\n".join(
+        f"{fields['reason']}: {fields['japanese']}" for event, fields in events
+        if event == "translation_rejected"
+    ) or "(no title was refused)"
+    print(f"\n  refusals:\n{refusals}")
+    asks = sum(event == "translation_ok" for event, _ in events)
+    print(f"  requests answered: {asks} (one about the four titles together, then one per single title at least)")
     problems = []
     for (title, expected), entry, single in zip(TITLES, localized, alone):
         japanese = entry.title_ja
         print(f"\n  EN: {title}\n  JA: {japanese or '(not translated: ' + refused.get(title, outcome) + ')'}"
               f"\n  alone: {single or '(not translated)'}")
         if not japanese or not single:
-            problems.append(f"{title!r} was not translated: {refused.get(title, outcome)}")
+            problems.append(f"{title!r} was not translated: {refused.get(title, outcome)}\n{refusals}")
         elif any(not any(word in japanese for word in group) for group in expected):
             problems.append(f"{title!r}: the Japanese lacks a word of each group {expected}")
     assert not problems, "\n".join(problems)
