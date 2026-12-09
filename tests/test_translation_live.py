@@ -101,7 +101,8 @@ def _live_translator(events: list) -> translation.Translator:
 
 def _outcome(events: list) -> str:
     """Why a whole request failed, when one did."""
-    return "; ".join(f"{fields.get('model', '')} {fields['reason']}".strip() for event, fields in events
+    return "; ".join(f"{fields.get('category') or ''} {fields.get('model', '')} {fields['reason']}".strip()
+                     for event, fields in events
                      if event in {"translation_unanswered", "translation_failed"})
 
 

@@ -45,7 +45,7 @@ Security Newsに掲載する脆弱性のうち、英語で書かれた概要（�
 2. **Settings → Secrets and variables → Actions** に **GEMINI_API_KEY** として登録します。APIキーの値はリポジトリのファイル、Actionsのログ、RSSに出力しません。ワークフローは環境変数から読み、リクエストヘッダーでだけGeminiに送ります。
 3. モデルは [config/settings.yml](config/settings.yml) の `translation.models` に、無料枠で使えるモデルを先頭から順に指定します。先頭のモデルが応答しなければ次のモデルで翻訳します。
 
-- **翻訳するもの** — その日の日次号に掲載するSecurity Newsの英語の概要と、Release Newsの英語のタイトルだけで、1日1リクエストです。情報源が日本語で書いた概要は翻訳しません。Geminiに送るのは公開されている脆弱性の説明とGitHub Changelogの見出しだけで、個人情報や社内情報は含みません。
+- **翻訳するもの** — その日の日次号に掲載するSecurity Newsの英語の概要と、Release Newsの英語のタイトルだけで、カテゴリごとに1日1リクエストです。情報源が日本語で書いた概要は翻訳しません。Geminiに送るのは公開されている脆弱性の説明とGitHub Changelogの見出しだけで、個人情報や社内情報は含みません。
 - **失敗した場合** — APIキーの未登録、APIエラー、読めない形式の応答、原文の製品名・バージョン・CVE番号などを保持していない応答では、その項目は英語の原文のまま表示し、ほかのカテゴリは通常どおり配信します。タイトルが翻訳されなかったRelease Newsの項目は英語のタイトルのままです。1文が長く日本語訳が160文字に収まらないSecurity Newsの項目も英語のままです。
 - **RSS・公開ページ・Discord** — 同じ翻訳を表示し、CVE番号から公式レコードへの、タイトルからChangelog記事へのリンクは変わりません。
 
@@ -96,7 +96,7 @@ Gemini APIへの接続もドライランで確認できます。当日の日次�
 
 - **一部の欄が空** — Actionsの `source_failed` と `source_incomplete` を確認します。他の情報源は処理を続けます。
 - **前日の日次号が表示されたままである** — 当日の日次号がまだできていないときは、前回の公開内容がそのまま残ります。Actionsのログに `no_daily_issue`（掲載する項目がなかった）と `publication_kept` が出ています。日次号はできているのに古い場合は **Pagesが更新されない** を確認します。
-- **Security Newsの概要やRelease Newsのタイトルが英語のまま** — Actionsのログを確認します。`translation_skipped`（`no_key` はシークレット未登録）は何も送っていません。`translation_unanswered` はモデルが応答しなかったことで、`HTTP 503` は無料枠の混雑、`HTTP 400` はキーやモデル名の誤り、`HTTP 429` は無料枠の上限です。`translation_rejected` は応答が原文の製品名・バージョン・CVE番号などを保持していなかったことです。翻訳できなかった項目は英語の原文で配信され、他のカテゴリへの影響はありません。手動実行の **dry_run** で翻訳結果を確認できます。
+- **Security Newsの概要やRelease Newsのタイトルが英語のまま** — Actionsのログを確認します。`translation_skipped`（`no_key` はシークレット未登録）は何も送っていません。`translation_unanswered` はモデルが応答しなかったことで、`HTTP 503` は無料枠の混雑、`HTTP 400` はキーやモデル名の誤り、`HTTP 429` は無料枠の上限です。`translation_rejected` は応答が原文の製品名・バージョン・CVE番号などを保持していなかったことです。`translation_ok` と `translation_failed` の `category`（`security` か `releases`）は、どちらの翻訳かを示します。翻訳できなかった項目は英語の原文で配信され、他のカテゴリへの影響はありません。手動実行の **dry_run** で翻訳結果を確認できます。
 - **Pagesが更新されない** — Pagesの公開元、**pages** ジョブ、既定ブランチへの生成ファイルの保存を確認します。手動実行で確定済みのRSSの公開を再試行できます。
 - **ページが更新されない・真っ白** — `feed.xml` と `index.html` の両方がPagesで公開されているか確認します。ページ自身は外部スクリプトを読み込みません。ブラウザの開発者ツールにContent Security Policyのエラーが出る場合、ページの外から読み込まれるものがブロックされています。
 - **Teamsへの投稿が遅い** — RSSコネクタのポーリング間隔、Feed URL、PublishDate、フロー履歴を確認します。

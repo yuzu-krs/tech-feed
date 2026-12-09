@@ -1,7 +1,7 @@
 """Japanese for the English text of a daily issue.
 
-Gemini translates the English overviews of the vulnerabilities and the English
-titles of the changelog entries an issue will publish. An entry keeps its
+Gemini translates the English overviews of the vulnerabilities, and the English
+titles of the changelog entries, an issue will publish. An entry keeps its
 English whenever translation is not possible: no API key, an API error, a
 malformed reply, or a reply that does not carry the original's product names,
 versions and identifiers.
@@ -22,7 +22,7 @@ from src.models import Entry
 API = "https://generativelanguage.googleapis.com/v1beta/models"
 KEY_VARIABLE = "GEMINI_API_KEY"
 KEY_HEADER = "x-goog-api-key"
-# One request per issue. Gemini 3 and newer models reason before they answer,
+# One request per category and issue. Gemini 3 and newer models reason before they answer,
 # and their reasoning counts as output.
 MAX_OUTPUT_TOKENS = 8192
 MAX_RESPONSE_BYTES = 256 * 1024
@@ -34,8 +34,7 @@ BUDGET_SECONDS = 300
 _CROWDED = frozenset({408, 429, 500, 502, 503, 504})
 _clock = time.monotonic
 INSTRUCTIONS = """\
-あなたは技術情報の英日翻訳者です。利用者から JSON の配列で英語の文が渡されます。
-要素は脆弱性の概要か、GitHub の変更履歴（Changelog）の記事タイトルです。
+あなたは脆弱性情報の英日翻訳者です。利用者から JSON の配列で英語の脆弱性の概要が渡されます。
 配列の各要素を日本語に翻訳し、同じ要素数・同じ順序の JSON の文字列配列だけを返してください。
 
 - 各要素は原文の内容だけを訳します。説明、訳注、前置き、まとめは書かない。原文にない情報を補足・推測せず、原文の情報を省略・要約しない。
@@ -45,9 +44,25 @@ INSTRUCTIONS = """\
 - 原文が略語ではなく語を展開して書いている場合は、次の定訳で訳す。原文にない語（remote など）を付け加えない: remote code execution はリモートコード実行、arbitrary code execution は任意のコード実行、remote attacker はリモートの攻撃者、privilege escalation は権限昇格、authentication bypass は認証バイパス、denial of service はサービス拒否、SQL injection は SQL インジェクション、cross-site scripting はクロスサイトスクリプティング、path traversal はパストラバーサル、information disclosure は情報漏洩。
 - 文体は「〜される」「〜おそれがある」のようないい切る報告調で、簡潔に書く。条件・理由・逆接の節の後には読点「、」を置く。改行は入れず、1 つの段落にする。
 - 原文が「…」で終わる途中の文なら、訳も途中で「…」で終え、続きを作らない。
-- 記事タイトル（GitHub の機能の追加・変更・提供開始を知らせる見出し）では、次に従う。製品名・機能名（GitHub Actions、Dependabot、Copilot、Codespaces、secret scanning など）は原文の表記のまま残し、それ以外を日本語に訳す。見出しの形を保って簡潔に書き、「〜が利用可能になりました」「〜が必要になります」のように伝える調にする。末尾に句点を付けず、説明・訳注・前置きを書かない。バージョン番号・日付・略語は原文のまま残す。
+"""
+# Changelog titles are asked about on their own: among vulnerability overviews
+# the model left a title in English.
+TITLE_INSTRUCTIONS = """\
+あなたは GitHub の変更履歴（Changelog）の英日翻訳者です。利用者から JSON の配列で英語の記事タイトルが渡されます。
+配列の各要素を日本語に翻訳し、同じ要素数・同じ順序の JSON の文字列配列だけを返してください。
+
+- 各要素は記事の見出しとして訳します。説明、訳注、前置き、まとめは書かない。原文にない情報を補足・推測せず、原文の情報を省略・要約しない。
+- 製品名・機能名（GitHub Actions、Dependabot、Copilot、Codespaces、secret scanning など）と略語（API、REST など）は原文の表記のまま残す。
+- バージョン番号・日付・リポジトリ名は原文のまま残す。
+- 「〜が利用可能になりました」「〜が必要になります」「〜が追加されました」のように、簡潔に伝える調で書く。末尾に句点を付けず、改行を入れない。
 """
 _JAPANESE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
+# What is translated, in this order: the category of its entries, the field its
+# Japanese is kept in, and the instructions the request carries.
+REQUESTS = (
+    ("security", "summary_ja", INSTRUCTIONS),
+    ("releases", "title_ja", TITLE_INSTRUCTIONS),
+)
 _MARKUP = re.compile(r"[*#`~<>[\]{}|_]")
 _LINK = re.compile(r"https?://")
 # What a translation must carry unchanged from its source: CVE and GHSA IDs,
@@ -156,13 +171,15 @@ def _statement(entry: Entry) -> str:
     return shown
 
 
-def _source(entry: Entry) -> str:
-    """The English text to translate: a changelog entry's title, or a vulnerability's overview.
+def _source(entry: Entry, category: str) -> str:
+    """The English text an entry of a category has to translate; empty when it has none.
 
-    The overview is what the issue shows, with the affected product in front
-    when the text does not name it.
+    A changelog entry's title. A vulnerability's overview: what the issue
+    shows, with the affected product in front when the text does not name it.
     """
-    if entry.category == "releases":
+    if entry.category != category:
+        return ""
+    if category == "releases":
         # A GitHub Release names its repository and version: there is no English to translate.
         title = clean_text(entry.title)
         return title if title and not entry.key.startswith(RELEASE_KEY) and not _JAPANESE.search(title) else ""
@@ -221,20 +238,39 @@ class Translator:
     def localize(self, entries: Sequence[Entry]) -> tuple[Entry, ...]:
         """Japanese for the English of security overviews and release titles; every other entry passes through.
 
-        An overview or title already in Japanese is used as it is. One request
-        carries all the English, to the first model that answers; an entry whose
-        text was not translated keeps its English one.
+        An overview or title already in Japanese is used as it is. Overviews
+        and titles are asked about separately, each in one request to the first
+        model that answers; an entry whose text was not translated keeps its
+        English one.
         """
-        sources = [_source(entry) for entry in entries]
-        wanted = [index for index, source in enumerate(sources) if source]
-        if not wanted:
+        sources = {category: [_source(entry, category) for entry in entries] for category, _, _ in REQUESTS}
+        if not any(any(texts) for texts in sources.values()):
             self._log("translation_skipped", reason="nothing_to_translate")
             return tuple(entries)
         if not self._key:
             self._log("translation_skipped", reason="no_key")
             return tuple(entries)
-        asked = [sources[index] for index in wanted]
+        localized = tuple(entries)
         deadline = _clock() + BUDGET_SECONDS
+        for category, field, instructions in REQUESTS:
+            wanted = [index for index, text in enumerate(sources[category]) if text]
+            if not wanted:
+                continue
+            # Only what this issue publishes reaches Gemini.
+            answered = self._answered(category, [sources[category][index] for index in wanted], instructions,
+                                      deadline)
+            if answered is not None:
+                model, replies = answered
+                localized = self._accepted(localized, category, field, sources[category], wanted, replies, model)
+        return localized
+
+    def _answered(
+        self, category: str, asked: list[str], instructions: str, deadline: float
+    ) -> tuple[str, list[str]] | None:
+        """The first model that answers, with its translations in the order they were requested.
+
+        None when no model answered in the time left.
+        """
         reason, round_number = "out of time", 0
         while True:
             round_number += 1
@@ -244,7 +280,7 @@ class Translator:
                     reason = "out of time"
                     break
                 try:
-                    replies = self._ask(model, asked)
+                    replies = self._ask(model, asked, instructions)
                     if len(replies) != len(asked):
                         raise ValueError("reply does not match the request")
                 except Exception as exc:  # Translating is optional: no failure may stop the issue.
@@ -254,38 +290,41 @@ class Translator:
                     reason = _reason(exc, self._key)
                     self._log("translation_unanswered", model=model, reason=reason)
                     continue
-                return self._accepted(entries, sources, wanted, replies, model)
+                return model, replies
             wait = WAIT_SECONDS * round_number
             if not crowded or round_number == MAX_ROUNDS or _clock() + wait > deadline:
-                self._log("translation_failed", reason=reason)
-                return tuple(entries)
+                self._log("translation_failed", category=category, reason=reason)
+                return None
             self._sleep(wait)
 
     def _accepted(
-        self, entries: Sequence[Entry], sources: list[str], wanted: list[int], replies: list[str], model: str
+        self, entries: Sequence[Entry], category: str, field: str, sources: list[str],
+        wanted: list[int], replies: list[str], model: str,
     ) -> tuple[Entry, ...]:
         """The entries with every reply that can stand in for its source, in Japanese."""
         localized = list(entries)
         rejected = 0
         for index, reply in zip(wanted, replies):
             entry, text = entries[index], clean_text(reply)
-            title = entry.category == "releases"
-            if title:
+            if field == "title_ja":
                 text = text.rstrip("。")  # a title carries no closing period, whatever Gemini added
-            if fault := _fault(sources[index], text, () if title else entry.products,
-                               None if title else MAX_OVERVIEW):
+                fault = _fault(sources[index], text, fits=None)
+            else:
+                fault = _fault(sources[index], text, entry.products)
+            if fault:
                 rejected += 1
                 self._log("translation_rejected", id=entry.title, reason=fault, source=sources[index],
                           japanese=text)
                 continue
-            localized[index] = replace(entry, **{"title_ja" if title else "summary_ja": text})
+            localized[index] = replace(entry, **{field: text})
             self._log("translation_item", id=entry.title, source=sources[index], japanese=text)
-        self._log("translation_ok", model=model, translated=len(wanted) - rejected, rejected=rejected)
+        self._log("translation_ok", category=category, model=model, translated=len(wanted) - rejected,
+                  rejected=rejected)
         return tuple(localized)
 
-    def _ask(self, model: str, sources: list[str]) -> list[str]:
+    def _ask(self, model: str, sources: list[str], instructions: str) -> list[str]:
         request = {
-            "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
+            "systemInstruction": {"parts": [{"text": instructions}]},
             "contents": [{"role": "user", "parts": [{"text": json.dumps(sources, ensure_ascii=False)}]}],
             "generationConfig": {
                 "temperature": 0,

@@ -81,7 +81,24 @@ class Gemini:
 
     def sent(self) -> list[str]:
         """The overviews of the last request, as Gemini received them."""
-        return json.loads(json.loads(self.calls[-1]["body"])["contents"][0]["parts"][0]["text"])
+        return _asked(self)[-1]
+
+
+class Rounds(Gemini):
+    """Answers each request with the next of its replies, in the order they come."""
+
+    def __init__(self, *rounds: tuple[str, ...]):
+        super().__init__()
+        self.rounds = rounds
+
+    def post(self, url, **kwargs) -> Response:
+        self.payload = _reply(*self.rounds[len(self.calls)])
+        return super().post(url, **kwargs)
+
+
+def _asked(gemini: Gemini) -> list[list[str]]:
+    """What each request carried, in order."""
+    return [json.loads(json.loads(call["body"])["contents"][0]["parts"][0]["text"]) for call in gemini.calls]
 
 
 def _recorded(
@@ -170,7 +187,7 @@ def test_english_overviews_are_translated_and_japanese_ones_are_left_alone():
     assert result[2].summary == UPLOAD  # the original stays saved beside its translation
     assert events == [
         ("translation_item", {"id": "CVE-2026-0002", "source": UPLOAD, "japanese": UPLOAD_JA}),
-        ("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0}),
+        ("translation_ok", {"category": "security", "model": MODEL, "translated": 1, "rejected": 0}),
     ]
 
 
@@ -182,32 +199,64 @@ def test_nothing_is_requested_without_an_english_overview():
     assert events == [("translation_skipped", {"reason": "nothing_to_translate"})]
 
 
-def test_english_release_titles_are_translated_in_the_request_that_carries_the_overviews():
+def test_english_release_titles_are_asked_about_on_their_own_after_the_overviews():
     vulnerability = _cve(1, UPLOAD, XERTE)
     docker, billing = _release(DOCKER, 1), _release(BILLING, 2)
     # A GitHub Release names its repository and version, and a Japanese title needs no translation.
     tag = _release("python/cpython v3.15.3", 3, key="release:python/cpython:v3.15.3")
     japanese = _release("GitHub Actions：ワークフローの保存期間が変わります", 4)
-    gemini = Gemini(DOCKER_JA, UPLOAD_JA, BILLING_JA)
+    gemini = Rounds((UPLOAD_JA,), (DOCKER_JA, BILLING_JA))
     translator, events = _recorded(gemini)
 
     result = translator.localize((docker, vulnerability, tag, billing, japanese, _news(5)))
 
-    # One request carries every English text of the issue, in the order the entries have.
-    assert gemini.sent() == [DOCKER, UPLOAD, BILLING]
+    # Two requests: the overviews first, then the titles alone. Neither carries what has nothing to translate.
+    assert _asked(gemini) == [[UPLOAD], [DOCKER, BILLING]]
+    instructions = [json.loads(call["body"])["systemInstruction"]["parts"][0]["text"] for call in gemini.calls]
+    assert "脆弱性情報の英日翻訳者" in instructions[0] and "Changelog" in instructions[1]
+    assert all(call["headers"]["x-goog-api-key"] == KEY for call in gemini.calls)
     assert result == (
         replace(docker, title_ja=DOCKER_JA), replace(vulnerability, summary_ja=UPLOAD_JA), tag,
         replace(billing, title_ja=BILLING_JA), japanese, _news(5),
     )
     assert result[0].title == DOCKER  # the original stays saved beside its translation
-    assert "記事タイトル" in json.loads(gemini.calls[-1]["body"])["systemInstruction"]["parts"][0]["text"]
-    assert _report(events) == [("translation_ok", {"model": MODEL, "translated": 3, "rejected": 0})]
+    # The Japanese the dry run prints, beside its English, in the order of the requests.
+    assert [(fields["id"], fields["japanese"]) for event, fields in events if event == "translation_item"] == [
+        ("CVE-2026-0001", UPLOAD_JA), (DOCKER, DOCKER_JA), (BILLING, BILLING_JA),
+    ]
+    assert _report(events) == [
+        ("translation_ok", {"category": "security", "model": MODEL, "translated": 1, "rejected": 0}),
+        ("translation_ok", {"category": "releases", "model": MODEL, "translated": 2, "rejected": 0}),
+    ]
 
 
 def test_titles_are_translated_when_the_issue_has_no_overview_to_translate():
-    translator, events = _recorded(Gemini(DOCKER_JA))
+    gemini = Gemini(DOCKER_JA)
+    translator, events = _recorded(gemini)
     assert translator.localize((_release(DOCKER),))[0].title_ja == DOCKER_JA
-    assert _report(events) == [("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0})]
+    assert _asked(gemini) == [[DOCKER]]
+    assert _report(events) == [
+        ("translation_ok", {"category": "releases", "model": MODEL, "translated": 1, "rejected": 0}),
+    ]
+
+
+def test_titles_are_still_translated_when_no_model_answers_about_the_overviews():
+    class Refused(Rounds):
+        def post(self, url, **kwargs) -> Response:
+            if not self.calls and not getattr(self, "refused", False):
+                self.refused = True
+                raise HttpError("HTTP 400", status=400)
+            return super().post(url, **kwargs)
+
+    gemini = Refused((DOCKER_JA,))
+    translator, events = _recorded(gemini)
+    result = translator.localize((_cve(1, UPLOAD, XERTE), _release(DOCKER)))
+    assert result == (_cve(1, UPLOAD, XERTE), replace(_release(DOCKER), title_ja=DOCKER_JA))
+    assert _report(events) == [
+        ("translation_unanswered", {"model": MODEL, "reason": "HTTP 400"}),
+        ("translation_failed", {"category": "security", "reason": "HTTP 400"}),
+        ("translation_ok", {"category": "releases", "model": MODEL, "translated": 1, "rejected": 0}),
+    ]
 
 
 # What a title states, what Gemini answered, and why that answer cannot stand in for it.
@@ -242,7 +291,7 @@ def test_a_title_translation_that_disagrees_with_its_source_keeps_english(title,
     assert translator.localize((_release(title),)) == (_release(title),)
     assert _report(events) == [
         ("translation_rejected", {"id": title, "reason": reason, "source": title, "japanese": reply.rstrip("。")}),
-        ("translation_ok", {"model": MODEL, "translated": 0, "rejected": 1}),
+        ("translation_ok", {"category": "releases", "model": MODEL, "translated": 0, "rejected": 1}),
     ]
 
 
@@ -250,7 +299,9 @@ def test_a_title_translation_that_disagrees_with_its_source_keeps_english(title,
 def test_a_title_translation_that_keeps_the_names_and_versions_of_its_source_is_accepted(title, reply):
     translator, events = _recorded(Gemini(reply))
     assert translator.localize((_release(title),))[0].title_ja == reply.rstrip("。")
-    assert _report(events) == [("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0})]
+    assert _report(events) == [
+        ("translation_ok", {"category": "releases", "model": MODEL, "translated": 1, "rejected": 0}),
+    ]
 
 
 EXPIRED = "New GitHub Apps and OAuth apps require expiring user tokens"
@@ -264,7 +315,7 @@ def test_an_untranslated_title_costs_the_others_nothing():
     # "請求が必要です。" says far less than BILLING does.
     assert _report(events) == [
         ("translation_rejected", {"id": BILLING, "reason": "length", "source": BILLING, "japanese": "請求が必要です"}),
-        ("translation_ok", {"model": MODEL, "translated": 2, "rejected": 1}),
+        ("translation_ok", {"category": "releases", "model": MODEL, "translated": 2, "rejected": 1}),
     ]
 
 
@@ -273,7 +324,7 @@ def test_an_api_error_leaves_every_english_title_as_it_is():
     translator, events = _recorded(gemini)
     entries = (_release(DOCKER, 1), _release(BILLING, 2))
     assert translator.localize(entries) == entries
-    assert _report(events)[-1][0] == "translation_failed"
+    assert _report(events)[-1] == ("translation_failed", {"category": "releases", "reason": "HTTP 503"})
 
 
 def test_the_key_comes_from_the_environment_and_no_log_shows_it(monkeypatch, capsys):
@@ -320,7 +371,7 @@ def test_the_log_names_what_the_api_reported_and_never_the_key():
     refused = "HTTP 503 UNAVAILABLE The model is overloaded. Key ***."
     assert _report(events) == [
         ("translation_unanswered", {"model": MODEL, "reason": refused}),
-    ] * translation.MAX_ROUNDS + [("translation_failed", {"reason": refused})]
+    ] * translation.MAX_ROUNDS + [("translation_failed", {"category": "security", "reason": refused})]
     # Any other error document is named by its opening words.
     for body, reason in ((b"", "HTTP 400"), (b"<html>Bad Request</html>",
                           "HTTP 400 <html>Bad Request</html>"),
@@ -329,7 +380,7 @@ def test_the_log_names_what_the_api_reported_and_never_the_key():
         translator, events = _recorded(Gemini(error=HttpError("HTTP 400", status=400, body=body)))
         translator.localize((_cve(1, UPLOAD),))
         assert _report(events) == [("translation_unanswered", {"model": MODEL, "reason": reason}),
-                                   ("translation_failed", {"reason": reason})]
+                                   ("translation_failed", {"category": "security", "reason": reason})]
 
 
 @pytest.mark.parametrize("payload", [
@@ -358,7 +409,7 @@ def test_a_reply_with_another_number_of_items_than_requested_keeps_english(texts
     assert translator.localize((_cve(1, UPLOAD),)) == (_cve(1, UPLOAD),)
     assert _report(events) == [
         ("translation_unanswered", {"model": MODEL, "reason": "reply does not match the request"}),
-        ("translation_failed", {"reason": "reply does not match the request"}),
+        ("translation_failed", {"category": "security", "reason": "reply does not match the request"}),
     ]
 
 
@@ -442,7 +493,7 @@ def test_a_reply_that_disagrees_with_its_source_keeps_english(products, source, 
     assert translator.localize((_cve(1, source, products),)) == (_cve(1, source, products),)
     assert _report(events) == [
         ("translation_rejected", {"id": "CVE-2026-0001", "reason": reason, "source": source, "japanese": reply}),
-        ("translation_ok", {"model": MODEL, "translated": 0, "rejected": 1}),
+        ("translation_ok", {"category": "security", "model": MODEL, "translated": 0, "rejected": 1}),
     ]
 
 
@@ -452,7 +503,7 @@ def test_a_translation_that_keeps_names_versions_and_identifiers_is_accepted(pro
     gemini = Gemini(reply)
     translator, events = _recorded(gemini)
     assert translator.localize((entry,))[0].summary_ja == reply
-    assert _report(events) == [("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0})]
+    assert _report(events) == [("translation_ok", {"category": "security", "model": MODEL, "translated": 1, "rejected": 0})]
     # Gemini was asked about the whole overview the issue shows, with the product in
     # front of it only when the overview does not name it.
     shown = gemini.sent()[0]
@@ -483,7 +534,7 @@ def test_a_sentence_the_issue_cuts_is_translated_whole():
     assert facts(localized).overview == WHOLE_JA
     assert events == [
         ("translation_item", {"id": "CVE-2026-0001", "source": WHOLE, "japanese": WHOLE_JA}),
-        ("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0}),
+        ("translation_ok", {"category": "security", "model": MODEL, "translated": 1, "rejected": 0}),
     ]
 
 
@@ -513,7 +564,7 @@ def test_one_rejected_overview_does_not_cost_the_others_their_translation():
     assert _report(events) == [
         ("translation_rejected", {"id": "CVE-2026-0002", "reason": "length", "source": PASSWORD,
                                   "japanese": "Memphisに脆弱性がある。"}),
-        ("translation_ok", {"model": MODEL, "translated": 2, "rejected": 1}),
+        ("translation_ok", {"category": "security", "model": MODEL, "translated": 2, "rejected": 1}),
     ]
 
 
@@ -781,7 +832,7 @@ def test_the_next_model_is_asked_when_one_does_not_answer():
     assert replies[URL.replace(MODEL, LITE)].sent() == [UPLOAD]
     assert _report(events) == [
         ("translation_unanswered", {"model": MODEL, "reason": "HTTP 503 UNAVAILABLE"}),
-        ("translation_ok", {"model": LITE, "translated": 1, "rejected": 0}),
+        ("translation_ok", {"category": "security", "model": LITE, "translated": 1, "rejected": 0}),
     ]
 
 
@@ -796,7 +847,7 @@ def test_a_busy_service_is_asked_again_in_later_rounds_until_the_time_runs_out()
     asked = [fields["model"] for event, fields in events if event == "translation_unanswered"]
     assert asked == list(turns) * translation.MAX_ROUNDS
     assert pauses == [translation.WAIT_SECONDS * number for number in range(1, translation.MAX_ROUNDS)]
-    assert _report(events)[-1] == ("translation_failed", {"reason": "HTTP 503 UNAVAILABLE"})
+    assert _report(events)[-1] == ("translation_failed", {"category": "security", "reason": "HTTP 503 UNAVAILABLE"})
 
 
 def test_a_service_that_answers_in_a_later_round_ends_the_asking():
@@ -815,7 +866,7 @@ def test_a_service_that_answers_in_a_later_round_ends_the_asking():
     assert _report(events) == [
         ("translation_unanswered", {"model": MODEL, "reason": "HTTP 503 UNAVAILABLE"}),
         ("translation_unanswered", {"model": LITE, "reason": "HTTP 503 UNAVAILABLE"}),
-        ("translation_ok", {"model": MODEL, "translated": 1, "rejected": 0}),
+        ("translation_ok", {"category": "security", "model": MODEL, "translated": 1, "rejected": 0}),
     ]
 
 
@@ -829,7 +880,7 @@ def test_asking_stops_when_the_time_budget_is_spent(monkeypatch):
     # The first turn used most of the budget, so the pause a second round needs would overrun it.
     assert len(gemini.calls) == 1 and pauses == []
     assert _report(events) == [("translation_unanswered", {"model": MODEL, "reason": "HTTP 503 UNAVAILABLE"}),
-                               ("translation_failed", {"reason": "HTTP 503 UNAVAILABLE"})]
+                               ("translation_failed", {"category": "security", "reason": "HTTP 503 UNAVAILABLE"})]
 
 
 def test_the_models_and_timeout_in_settings_are_validated(tmp_path: Path):
