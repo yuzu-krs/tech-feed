@@ -109,7 +109,7 @@ def render_chunks(digest: Digest) -> list[str]:
     The first message opens with the day's title. A later message opens with
     the heading of the section it continues: lines fill a message before
     another starts, and a section's closing note takes the entry above it
-    along when it has to move.
+    along when it has to move. Every line reaches Discord exactly once.
     """
     title = f"**{daily_title(digest)}**"
 
@@ -120,28 +120,30 @@ def render_chunks(digest: Digest) -> list[str]:
     for section in sections(digest):
         header = f"**{_escape(section.heading, 300)}**"
         kept: list[str] = []  # the lines of this section that are in the message being written
-        opening = len(message)  # where this section begins in that message
+        last = len(title)  # where, in that message, the section's last line begins
         for text, closes in _lines(section, title):
             lead = f"\n\n{header}\n" if not kept else "\n"
             if fits(message + lead + text):
+                last = len(message)  # the entry begins here, with the heading that opens its section
                 message += lead + text
                 kept.append(text)
                 continue
 
-            # The line does not fit. A closing note moves together with the entry above it,
-            # unless that would leave the first message without its title.
+            # The line does not fit. A closing note moves together with the entry above it; what
+            # came before that entry stays. The first message keeps its title: when it would be
+            # left with the title alone, the note follows the entry into a message of its own.
             if closes and kept and fits(moved := f"{header}\n{kept[-1]}\n{text}"):
-                if message[:opening] == title:
+                if message[:last] == title:
                     if fits(first := f"{title}\n\n{moved}"):
-                        message, opening, kept = first, len(title) + 2, [kept[-1], text]
+                        message, last, kept = first, len(title) + 2, [kept[-1], text]
                         continue
                 else:
-                    chunks.append(message[:opening])
-                    message, opening, kept = moved, 0, [kept[-1], text]
+                    chunks.append(message[:last])
+                    message, last, kept = moved, 0, [kept[-1], text]
                     continue
             if message != title:
                 chunks.append(message)
-            message, opening, kept = f"{header}\n{text}", 0, [text]
+            message, last, kept = f"{header}\n{text}", 0, [text]
     if message != title:
         chunks.append(message)
     return chunks

@@ -1,15 +1,17 @@
 import json
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from email.message import Message
 from io import BytesIO
+from itertools import product
 from pathlib import Path
 from urllib.error import HTTPError
 from xml.etree import ElementTree
 
 import pytest
 
-from src.formatters.common import sections
-from src.formatters.markdown import message_length, render_chunks
+from src.formatters.common import daily_title, sections
+from src.formatters.markdown import _lines, message_length, render_chunks
 from src.models import UTC, Benchmark, Digest, Entry, Leaderboard, RankedModel
 from src.publishers import discord, rss
 
@@ -114,19 +116,21 @@ def test_discord_names_the_day_once_and_fills_each_message_before_the_next_one_s
 
     chunks = render_chunks(digest)
 
-    assert len(chunks) == 4  # a section that does not fit is continued in the next message, not started there
+    assert len(chunks) == 3  # a section that does not fit is continued in the next message, not started there
     assert chunks[0].startswith(f"{title}\n\n") and all(title not in chunk for chunk in chunks[1:])
     for chunk in chunks:
         first, *rest = chunk.split("\n")
         # A message opens with a section's heading and goes on at once; the first opens with the day's title.
         assert (first in headings and rest[0]) or (first == title and rest[1] in headings and rest[2])
         assert message_length(chunk) <= 2000
-    # ... : an article, each ranking's title and five rows, the two closing notes, and the vulnerabilities.
-    lines = [line for chunk in chunks[1:] for line in chunk.split("\n")[1:] if line and line not in headings]
-    assert len(lines) == 1 + 3 * 6 + 1 + 20 + 1 and len(set(lines)) == len(lines)
+    # Every line is still there, once: ten articles, each ranking's title and five rows, the two closing
+    # notes, and twenty vulnerabilities. Each message is full: its first free line would not have fitted.
+    lines = [line for chunk in chunks for line in chunk.split("\n")[1:] if line and line not in headings]
+    assert len(lines) == 10 + 3 * 6 + 1 + 20 + 1 and len(set(lines)) == len(lines)
     for chunk, following in zip(chunks, chunks[1:]):
         assert message_length(chunk + "\n" + following.split("\n")[1]) > 2000
-    assert "CVSS:3.1" not in "".join(chunks) and "Example CNA" not in "".join(chunks)  # left out: compact
+    # What a delivery leaves out: the score and its vector, who published it, and the product list.
+    assert "CVSS " not in "".join(chunks) and "Example CNA" not in "".join(chunks)
 
 
 DOCKER_JA = "DependabotのセルフホステッドランナーにはDocker 23以降が必要になります"
@@ -151,9 +155,43 @@ def test_a_sections_closing_note_moves_with_the_entry_above_it():
         last = chunks[-1].split("\n")
         if len(chunks) == 2:
             # The release is in the second message beside its note, either because it was carried there
-            # with the note, or because it did not fit in the first message at all.
+            # with the note, or because it did not fit in the first message at all. The first message
+            # keeps the news and ends there: no heading is left without the lines that follow it.
             assert last == [heading, item, note]
+            assert chunks[0].split("\n")[-1].startswith("・[Qiita: ")
             carried = carried or message_length(chunks[0] + f"\n\n{heading}\n{item}") <= 2000
         else:
             assert last[-2:] == [item, note]
     assert carried
+
+
+def test_discord_loses_no_line_however_full_a_message_gets():
+    """Whatever the sizes, every line of every section reaches Discord once, in order, within the limit."""
+    names = {"qiita": "Qiita", "cve_list_v5": "CVE", "cisa_kev": "CISA", "github_changelog": "GitHub Changelog"}
+    for articles, width, count, overview in product((0, 5, 20), (20, 140, 300), (1, 7, 25), (10, 150)):
+        entries = [Entry("news", "qiita", "題" * width, f"https://qiita.com/a/items/{n}", f"n:{n}", NOW)
+                   for n in range(articles)]
+        entries += [
+            replace(_vulnerability(n, overview), summary_ja="脆弱性があります。",
+                    aliases=(f"security:CVE-2026-{n:06d}:kev",))
+            for n in range(count)
+        ]
+        entries += [Entry("releases", "github_changelog", "Dependabot will require Docker",
+                          f"https://blog.github.com/changelog/{n}", f"r:{n}", NOW,
+                          title_ja="Docker 23以降が必要になります") for n in range(articles % 4)]
+        digest = Digest(NOW.date(), NOW, entries, names, _ranking())
+        title = f"**{daily_title(digest)}**"
+        headings = {f"**{section.heading}**" for section in sections(digest)}
+
+        chunks = render_chunks(digest)
+
+        assert chunks[0].startswith(title) and sum(title in chunk for chunk in chunks) == 1
+        assert all(message_length(chunk) <= 2000 for chunk in chunks)
+        assert all(len([line for line in chunk.split("\n") if line]) >= 2 for chunk in chunks)  # no heading alone
+        # ...nor a heading left at the end of a message without the lines that follow it.
+        assert all(chunk.split("\n")[-1] not in headings | {""} for chunk in chunks)
+        # The lines of every section, in their order: the headings a message repeats are the only extra.
+        shown = [line for chunk in chunks for line in chunk.split("\n")[1:] if line and line not in headings]
+        assert shown == [line for section in sections(digest) for line, _ in _lines(section, title)], (
+            articles, width, count, overview
+        )
