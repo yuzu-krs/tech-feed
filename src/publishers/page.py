@@ -77,14 +77,6 @@ STYLE = """\
   --security-soft: #fdecea;
   --releases: #475467;
   --releases-soft: #eef0f3;
-  --sev-critical: #b42318;
-  --sev-critical-bg: #fdecea;
-  --sev-high: #c2410c;
-  --sev-high-bg: #fff0e6;
-  --sev-medium: #8a5a00;
-  --sev-medium-bg: #fff6d9;
-  --sev-low: #175f8f;
-  --sev-low-bg: #e6f2fa;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -107,14 +99,6 @@ STYLE = """\
     --security-soft: #3a1f1c;
     --releases: #b8bfc9;
     --releases-soft: #262a30;
-    --sev-critical: #ff9b91;
-    --sev-critical-bg: #3a1f1c;
-    --sev-high: #ffb98f;
-    --sev-high-bg: #3a2718;
-    --sev-medium: #ffd66b;
-    --sev-medium-bg: #352c12;
-    --sev-low: #8ecbff;
-    --sev-low-bg: #17293a;
   }
 }
 * { box-sizing: border-box; }
@@ -265,10 +249,6 @@ a { color: var(--accent); text-underline-offset: 0.15em; }
   white-space: nowrap;
   text-decoration: none;
 }
-.sev-critical { background: var(--sev-critical-bg); color: var(--sev-critical); }
-.sev-high { background: var(--sev-high-bg); color: var(--sev-high); }
-.sev-medium { background: var(--sev-medium-bg); color: var(--sev-medium); }
-.sev-low { background: var(--sev-low-bg); color: var(--sev-low); }
 .badge.kev { background: var(--ink); color: var(--card); }
 .credit { margin: 0.7rem 0 0; font-size: 0.8rem; color: var(--muted); }
 .footer {
@@ -342,6 +322,17 @@ def _ranking(section: Section) -> str:
     return "".join(parts)
 
 
+def _vulnerability(item: Item) -> str:
+    """A vulnerability as the page shows it: its line, then in brackets the records behind it.
+
+    One with neither an overview nor a record behind it is a bare link.
+    """
+    if len(item.line) == 1 and not item.marks:
+        return _listed(item, news=False)
+    head = f'<span class="vuln-name">{_rich(item.line, NOREF)}</span>'
+    return f'<li class="vuln"><p class="vuln-head">{head}{_marks(item)}</p></li>'
+
+
 def _section(section: Section, day: str) -> str:
     title, _, origin = section.heading.partition("｜")
     icon, _, name = title.partition(" ")
@@ -349,14 +340,8 @@ def _section(section: Section, day: str) -> str:
     if section.items and section.items[0].rows:
         body = _ranking(section)
     elif section.category == "security":
-        # One entry per vulnerability: "CVE ID：overview（rating, records）", as a pill where it is coloured.
-        body = '<ul class="vulns">' + "".join(
-            _listed(item, news=False) if not item.marks else (
-                f'<li class="vuln"><p class="vuln-head">'
-                f'<span class="vuln-name">{_rich(item.line, NOREF)}</span>{_marks(item)}</p></li>'
-            )
-            for item in section.items
-        ) + "</ul>"
+        # One entry per vulnerability: "CVE ID：overview（records）", a KEV registration shown as a pill.
+        body = '<ul class="vulns">' + "".join(_vulnerability(item) for item in section.items) + "</ul>"
     else:
         body = '<ul class="links">' + "".join(
             _listed(item, news=section.category == "news") for item in section.items

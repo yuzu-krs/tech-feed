@@ -93,7 +93,6 @@ def ranking_note(benchmark) -> str:
 
 ADVISORY_LABEL = "GitHub Advisory"
 KEV_LABEL = "CISA KEV 登録済み"
-SEVERITY_LABELS = {"critical": "Critical", "high": "High", "medium": "Medium", "low": "Low"}
 # How a line joins what stands after it, how a publisher opens an AI News link,
 # and how a section's closing notes follow one another.
 MARK_SEPARATOR = "、"
@@ -104,15 +103,6 @@ NOTE_SEPARATOR = "。"
 def page_url(feed_url: str) -> str:
     """The human-readable page published beside the feed."""
     return urljoin(feed_url, "./")
-
-
-def severity(state) -> str:
-    """The qualitative rating for the assessment's own CVSS version; v2 has no Critical."""
-    if not state.cvss:
-        return ""
-    if state.cvss >= 70:
-        return "critical" if state.cvss >= 90 and state.cvss_version != "2.0" else "high"
-    return "medium" if state.cvss >= 40 else "low"
 
 
 def mentions(text: str, product: str) -> bool:
@@ -131,9 +121,8 @@ def mentions(text: str, product: str) -> bool:
 class Piece:
     """A stretch of text as every delivery shows it.
 
-    It leads to url where it is a link. The page colours a piece by its mark
-    (sev-critical, sev-high, sev-medium, sev-low, kev); the other deliveries
-    show its text as it is.
+    It leads to url where it is a link. The page shows a piece with a mark
+    (kev) as a pill; the other deliveries show its text as it is.
     """
 
     text: str
@@ -155,12 +144,13 @@ class Vulnerability:
 
 
 def facts(entry: Entry) -> Vulnerability:
-    """What the sources state about a vulnerability.
+    """What the sources state about a vulnerability, as far as an issue shows it.
 
     The overview is the source's own concise statement, in Japanese when the
     source wrote it in Japanese or Gemini translated it. It names a product
-    only when the source did. The marks are the rating, then the records
-    behind the vulnerability; each is present only when a source provided it.
+    only when the source did. The marks are the records behind the
+    vulnerability, each present only when a source provided it. A CVSS score
+    is not shown: it only decides which vulnerabilities an issue lists first.
     """
     state = advisory(entry)
     identifier = clean_text(state.identifier or entry.title)
@@ -173,16 +163,11 @@ def facts(entry: Entry) -> Vulnerability:
     overview = text or clean_text(entry.title)
     if overview == identifier:
         overview = ""
-    marks = []
-    if state.cvss:
-        level = severity(state)
-        marks.append(Piece(f"CVSS {state.cvss / 10:.1f} {SEVERITY_LABELS[level]}", mark=f"sev-{level}"))
-    if state.identifier:
-        marks.extend(
-            Piece(label, url, mark)
-            for label, url, mark in ((KEV_LABEL, state.kev_url, "kev"), (ADVISORY_LABEL, state.advisory_url, ""))
-            if url and url != entry.url and safe_url(url)
-        )
+    marks = tuple(
+        Piece(label, url, mark)
+        for label, url, mark in ((KEV_LABEL, state.kev_url, "kev"), (ADVISORY_LABEL, state.advisory_url, ""))
+        if state.identifier and url and url != entry.url and safe_url(url)
+    )
     url = state.record if state.identifier and safe_url(state.record) else entry.url
     return Vulnerability(identifier, url, overview, tuple(marks))
 
