@@ -4263,7 +4263,8 @@
       },
       {
         "content": "**🚀 Release News｜GitHub Changelog**\n・[GitHub CopilotアプリでのWord、Excel、PowerPointファイルの操作](https://blog.github.com/changelog/2026-12-09-create-and-edit-word-excel-and-powerpoint-files-in-the-github-copilot-app/)\n・[GitHub Copilotコードレビューの深刻度フィルター](https://blog.github.com/changelog/2026-12-09-filter-comments-by-severity-in-copilot-code-review-ga/)\nタイトルの日本語訳はGemini APIによる機械翻訳です。",
-        "status": "inflight"
+        "message_id": "1580706753077583983",
+        "status": "sent"
       }
     ]
   },
