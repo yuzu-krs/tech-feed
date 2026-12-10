@@ -333,6 +333,9 @@ def test_a_title_sent_back_in_english_is_asked_for_again_until_it_translates():
         ("translation_ok", {"category": "releases", "model": MODEL, "translated": 1, "rejected": 1}),
         ("translation_ok", {"category": "releases", "model": MODEL, "translated": 1, "rejected": 0}),
     ]
+    # Each later ask is made with more freedom: asked again as before, the model repeats its English.
+    temperatures = [json.loads(call["body"])["generationConfig"]["temperature"] for call in gemini.calls]
+    assert temperatures == [0.0, 0.4, 0.8]
 
 
 def test_an_overview_sent_back_in_english_is_not_asked_for_again():

@@ -35,6 +35,9 @@ BUDGET_SECONDS = 300
 # most: alone, a title it takes for a row of product names comes back that way
 # about as often as not.
 TITLE_ASKS = 5
+# Asked again at the same temperature the model repeats the English it answered,
+# so each later ask is made with more freedom, up to this much.
+REASK_TEMPERATURES = (0.0, 0.4, 0.8, 1.0)
 _CROWDED = frozenset({408, 429, 500, 502, 503, 504})
 _clock = time.monotonic
 INSTRUCTIONS = """\
@@ -267,12 +270,13 @@ class Translator:
         deadline = _clock() + BUDGET_SECONDS
         for category, field, instructions, examples in REQUESTS:
             pending = [index for index, text in enumerate(sources[category]) if text]
-            for _ in range(TITLE_ASKS if field == "title_ja" else 1):
+            for ask in range(TITLE_ASKS if field == "title_ja" else 1):
                 if not pending:
                     break
                 # Only what this issue publishes reaches Gemini.
                 answered = self._answered(
-                    category, [sources[category][index] for index in pending], instructions, deadline, examples
+                    category, [sources[category][index] for index in pending], instructions, deadline, examples,
+                    REASK_TEMPERATURES[min(ask, len(REASK_TEMPERATURES) - 1)],
                 )
                 if answered is None:
                     break
@@ -283,7 +287,8 @@ class Translator:
         return localized
 
     def _answered(
-        self, category: str, asked: list[str], instructions: str, deadline: float, examples: tuple
+        self, category: str, asked: list[str], instructions: str, deadline: float, examples: tuple,
+        temperature: float = 0.0,
     ) -> tuple[str, list[str]] | None:
         """The first model that answers, with its translations in the order they were requested.
 
@@ -298,7 +303,7 @@ class Translator:
                     reason = "out of time"
                     break
                 try:
-                    replies = self._ask(model, asked, instructions, examples)
+                    replies = self._ask(model, asked, instructions, examples, temperature)
                     if len(replies) != len(asked):
                         raise ValueError("reply does not match the request")
                 except Exception as exc:  # Translating is optional: no failure may stop the issue.
@@ -340,7 +345,9 @@ class Translator:
                   rejected=rejected)
         return tuple(localized)
 
-    def _ask(self, model: str, sources: list[str], instructions: str, examples: tuple) -> list[str]:
+    def _ask(
+        self, model: str, sources: list[str], instructions: str, examples: tuple, temperature: float = 0.0
+    ) -> list[str]:
         def turn(role: str, texts) -> dict:
             return {"role": role, "parts": [{"text": json.dumps(list(texts), ensure_ascii=False)}]}
 
@@ -350,7 +357,7 @@ class Translator:
             "systemInstruction": {"parts": [{"text": instructions}]},
             "contents": contents,
             "generationConfig": {
-                "temperature": 0,
+                "temperature": temperature,
                 "maxOutputTokens": MAX_OUTPUT_TOKENS,
                 "responseMimeType": "application/json",
                 "responseSchema": {"type": "ARRAY", "items": {"type": "STRING"}},
