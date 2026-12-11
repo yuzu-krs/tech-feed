@@ -5032,7 +5032,8 @@
       },
       {
         "content": "**🔐 Security News｜CISA・CVE**\n・[CVE-2026-136498](https://www.cve.org/CVERecord?id=CVE-2026-136498)：PostgreSQL Anonymizer: SECURITY DEFINER 関数内の修飾されていないキャストを隠蔽する pg\\_temp 型を介したスーパーユーザーへの権限昇格\n・[CVE-2026-127925](https://www.cve.org/CVERecord?id=CVE-2026-127925)：Red Hat Advanced Cluster Security 4 — Rhacs-operator: olm ロール集約を通じた rhacs-operator securedcluster / sensor のクラスタ全体の権限昇格\n・[CVE-2026-86037](https://www.cve.org/CVERecord?id=CVE-2026-86037)：receipt-wrangler — Receipt Wrangler: メール添付ファイルのファイル名パストラバーサルを介した認証なしの任意のファイル書き込みからリモートコード実行\n出典 [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)・[CVE List V5](https://www.cve.org/)（[CVE Program Terms of Use](https://www.cve.org/Legal/TermsOfUse)）・[CVSS](https://www.first.org/cvss/)（FIRST.Org, Inc. が所有・許可を得て使用）。概要の日本語訳はGemini APIによる機械翻訳です。",
-        "status": "inflight"
+        "message_id": "1581069270941696190",
+        "status": "sent"
       }
     ]
   },
