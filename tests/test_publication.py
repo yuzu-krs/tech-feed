@@ -22,7 +22,7 @@ NEWS = {"zenn_1": "Zenn"}
 
 
 def _entry(index: int) -> Entry:
-    return Entry("news", "zenn_1", f"記事 {index}", f"https://zenn.dev/a/articles/{index}", f"n:{index}",
+    return Entry("news", "zenn_1", f"AI活用の検証 {index}", f"https://zenn.dev/a/articles/{index}", f"n:{index}",
                  datetime.now(UTC))
 
 
@@ -82,16 +82,16 @@ def test_an_issue_replaces_the_publication_with_that_issue_alone(monkeypatch, tm
     channel = ElementTree.fromstring(_published(root)["feed.xml"]).find("./channel")
     item, = channel.findall("item")
     assert item.findtext("guid") == f"urn:tech-feed:daily:{TODAY.isoformat()}"
-    assert "記事 2" in item.findtext("description") and "記事 1" not in item.findtext("description")
+    assert "AI活用の検証 2" in item.findtext("description") and "AI活用の検証 1" not in item.findtext("description")
     html = _published(root)["index.html"].decode("utf-8")
     assert f'<article class="issue" id="{TODAY.isoformat()}"' in html
-    assert yesterday.day.isoformat() not in html and "記事 1" not in html and "記事 2" in html
+    assert yesterday.day.isoformat() not in html and "AI活用の検証 1" not in html and "AI活用の検証 2" in html
     assert told == {"feed_hash": _published_hash(), "deploy": "true"}
     # What keeps a second delivery from repeating an issue is kept: the issues, and the messages to send.
     run = state.load(root / "data" / "state.json")
     assert sorted(run["digests"]) == sorted([yesterday.day.isoformat(), TODAY.isoformat()])
     assert [part["status"] for part in run["discord"][TODAY.isoformat()]] == ["pending"]
-    assert "記事 2" in run["discord"][TODAY.isoformat()][0]["content"]
+    assert "AI活用の検証 2" in run["discord"][TODAY.isoformat()][0]["content"]
 
 
 def test_a_day_without_an_issue_leaves_the_last_publication_as_it_is(monkeypatch, tmp_path: Path):

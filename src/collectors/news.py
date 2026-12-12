@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
+from itertools import zip_longest
 from unicodedata import normalize
 from urllib.parse import urlsplit
 
@@ -36,6 +38,61 @@ _ENGLISH_RELEASE_SUFFIX = re.compile(
     r"^[:\s-]+(?:(?:is|are|now|officially|generally|publicly)\s+)*"
     r"(?:released|launched|available)\b",
     re.IGNORECASE,
+)
+_AI_TOPIC = re.compile(
+    r"機械学習|深層学習|画像生成|エージェント型|大規模言語モデル|"
+    r"\b(?:ai|llms?|rag|mcp|chatgpt|gpts|gemini|claude|copilot|gpt(?:-[\d.]+)?|"
+    r"codex|ollama|llmops|vibe coding|machine learning|deep learning|prompt engineering)\b",
+    re.ASCII,
+)
+_QUALITY = re.compile(
+    r"(?:テスト|qa)\s*(?:の\s*)?(?:結果|自動化|実行|設計|戦略|ケース|カバレッジ|計画|基盤)|"
+    r"(?:ソフトウェア|単体|ユニット|結合|回帰|ミューテーション)テスト|"
+    r"品質保証|コードレビュー|静的解析|失敗スクリーンショット|"
+    r"(?:mcp|api)サーバー.{0,35}(?:テスト|検証)|"
+    r"\b(?:test automation|quality assurance|code review|static analysis|unit tests?|coverage)\b",
+    re.ASCII,
+)
+_WORK = re.compile(
+    r"業務(?:改善|効率化|自動化|活用|システム|フロー)|社内(?:向け|導入|運用)|企業(?:向け|導入)|"
+    r"文字起こし|書き起こし|議事録|請求書|問い合わせ対応|開示資料|edinet|"
+    r"\b(?:workflow automation|meeting transcription|document processing)\b",
+    re.ASCII,
+)
+_ENGINEERING = re.compile(
+    r"ガードレール|プロンプトインジェクション|権限|認証|承認|アクセス制御|情報漏[え洩]い?|"
+    r"aiセキュリティ(?:対策|運用|監査)|脆弱性(?:診断|対策)|確認(?:カード|ダイアログ)|"
+    r"データ(?:連携|分析|基盤)|障害対応|監視|監査|保守|検証|検算|実測|再現率|ベンチマーク|"
+    r"レイテンシ|コンテキスト最適化|クリティカルパス|設定|連携|ローカル.*(?:構築|動作)|"
+    r"\b(?:ci/cd|benchmark\w*|evaluation|regression|access control|observability|workflows?)\b",
+    re.ASCII,
+)
+_DEVELOPMENT = re.compile(
+    r"\b(?:github copilot|copilot studio|power automate|power platform|playwright|pytest|tdd)\b|"
+    r"開発支援|開発環境|開発工程|要件定義|ai(?:駆動開発|コーディング)",
+    re.ASCII,
+)
+_NEWS = re.compile(
+    r"新(?:機能|サービス|ツール|モデル|版)|アップデート|提供開始|正式提供|一般提供|プレビュー|"
+    r"発表|公開|登場|リリース|研究(?:成果|チーム)|発見|明らかに|"
+    r"\b(?:launch\w*|releases?|announc\w*|introduc\w*|now available|study finds|researchers)\b",
+    re.ASCII,
+)
+_LOW_PRIORITY = re.compile(
+    r"趣味|詰将棋|ゲーム制作|roblox studio|開発日記|学習記録|学習日記|\d+日目|"
+    r"感想|考え込ん|個人開発記録|\b(?:learning log|game jam)\b",
+    re.ASCII,
+)
+_INTRODUCTION = re.compile(
+    r"入門|はじめて|ゼロから|カリキュラム|\bbeginners?\b",
+    re.ASCII,
+)
+_CONSUMER_TOPIC = re.compile(
+    r"おもちゃ|玩具|(?:^|\W)(?:toys?|celebrity)(?:$|\W)", re.ASCII,
+)
+_TECHNICAL_TOPIC = re.compile(
+    r"自動化|(?:\b(?:github actions|ci/cd|e2e|qa)\b)|テスト基盤|リグレッション",
+    re.ASCII,
 )
 
 
@@ -159,19 +216,51 @@ def collect(source: Source, client: HttpClient, state: dict, now: datetime) -> C
     return Collection(_feed_news(source, client, cutoff, now), dict(state))
 
 
-def allocate(entries: Sequence[Entry], limit: int, publishers: Mapping[str, str]) -> list[Entry]:
-    """The articles an issue lists, newest first, at most `limit` of the `entries`, which come newest first.
+def _relevance(title: str) -> int:
+    """Rank evidence of practical work, substantial AI news and introductory material."""
+    title = normalize("NFKC", title).casefold()
+    ai = _AI_TOPIC.search(title)
+    quality = _QUALITY.search(title)
+    engineering = _ENGINEERING.search(title)
+    practical = (
+        quality
+        or _WORK.search(title)
+        or (engineering and (ai or _DEVELOPMENT.search(title) or _TECHNICAL_TOPIC.search(title)))
+    )
+    timely = ai and _NEWS.search(title)
+    if _CONSUMER_TOPIC.search(title):
+        return 0
+    if _LOW_PRIORITY.search(title) or (_INTRODUCTION.search(title) and not quality):
+        return 1 if practical or timely or (ai and _DEVELOPMENT.search(title)) else 0
+    if quality:
+        return 4
+    if practical:
+        return 3
+    if timely:
+        return 2
+    return 0
 
-    No publisher takes every place while another has an article: the newest
-    article of each publisher is kept before the places left go to the newest
-    of the rest.
-    """
-    newest: dict[str, Entry] = {}
+
+def allocate(entries: Sequence[Entry], limit: int, publishers: Mapping[str, str]) -> list[Entry]:
+    """Give each medium one relevant article, then rotate media within each relevance level."""
+    by_relevance: dict[int, dict[str, list[Entry]]] = defaultdict(lambda: defaultdict(list))
     for entry in entries:
-        newest.setdefault(publishers.get(entry.source, entry.source), entry)
-    kept = list(newest.values())[:limit]
-    kept += [entry for entry in entries if entry not in kept][: limit - len(kept)]
-    return [entry for entry in entries if entry in kept]
+        if relevance := _relevance(entry.title):
+            by_relevance[relevance][publishers.get(entry.source, entry.source)].append(entry)
+    balanced = [
+        entry
+        for relevance in sorted(by_relevance, reverse=True)
+        for batch in zip_longest(*by_relevance[relevance].values())
+        for entry in batch
+        if entry is not None
+    ]
+    first_by_publisher: dict[str, Entry] = {}
+    for entry in balanced:
+        first_by_publisher.setdefault(publishers.get(entry.source, entry.source), entry)
+    first = {entry.key for entry in first_by_publisher.values()}
+    ordered = [*first_by_publisher.values(), *(entry for entry in balanced if entry.key not in first)]
+    kept = {entry.key for entry in ordered[:limit]}
+    return [entry for entry in entries if entry.key in kept]
 
 
 def references_model_release(entry: Entry, model_entries: list[Entry]) -> bool:

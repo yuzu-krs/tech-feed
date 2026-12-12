@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
 
-from src.collectors.security import advisory, concise, credits
+from src.collectors.security import advisory, concise, credits, cvss_matches
 from src.models import Benchmark, Digest, Entry, Leaderboard
 
 CATEGORIES = (
@@ -111,10 +111,17 @@ def mentions(text: str, product: str) -> bool:
     It does when the name appears as it is listed, or without a leading vendor
     name; a single shared word such as "kernel" does not count.
     """
-    words, text = product.casefold().split(), text.casefold()
-    return any(" ".join(words[start:]) in text for start in range(len(words) - 1)) or (
-        product.casefold() in text
-    )
+    text = text.casefold()
+    name = re.sub(r"\s*\((?:pip|npm|maven|rubygems)\)$", "", product.casefold())
+    name = re.sub(r"^\S+\.(?:com|org|net)\s+|\s+extension for \S+$", "", name)
+    words = name.split()
+    for start in range(max(1, len(words) - 1)):
+        # A product list can name related products together. The conjunction can be translated.
+        parts = " ".join(words[start:]).split(" and ")
+        pattern = r"(?:\s+and\s+|\s*(?:および|及び|と|、|・|＆|&)\s*)".join(map(re.escape, parts))
+        if pattern and re.search(rf"(?<![a-z0-9]){pattern}(?![a-z0-9])", text):
+            return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -149,8 +156,7 @@ def facts(entry: Entry) -> Vulnerability:
     The overview is the source's own concise statement, in Japanese when the
     source wrote it in Japanese or Gemini translated it. It names a product
     only when the source did. The marks are the records behind the
-    vulnerability, each present only when a source provided it. A CVSS score
-    is not shown: it only decides which vulnerabilities an issue lists first.
+    vulnerability, including the published CVSS score and vector when both are available.
     """
     state = advisory(entry)
     identifier = clean_text(state.identifier or entry.title)
@@ -168,6 +174,8 @@ def facts(entry: Entry) -> Vulnerability:
         for label, url, mark in ((KEV_LABEL, state.kev_url, "kev"), (ADVISORY_LABEL, state.advisory_url, ""))
         if state.identifier and url and url != entry.url and safe_url(url)
     )
+    if cvss_matches(state.cvss, state.cvss_vector):
+        marks = (Piece(f"{state.cvss / 10:.1f} · {state.cvss_vector}"), *marks)
     url = state.record if state.identifier and safe_url(state.record) else entry.url
     return Vulnerability(identifier, url, overview, tuple(marks))
 

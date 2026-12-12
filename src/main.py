@@ -181,7 +181,7 @@ def _choose(
                 selected.append(entry)
                 count += 1
         if category == "news":
-            # AI News is chosen after every candidate is known: each publisher keeps a place.
+            # Title relevance and publisher balance are evaluated across all candidates.
             listed = news.allocate(listed, limits["news"], {source.id: source.name for source in config.sources})
             selected.extend(listed)
             count = len(listed)
@@ -351,7 +351,7 @@ def _prepare(args: argparse.Namespace) -> int:
                 titles = sorted(fresh.get("releases", []), key=lambda entry: entry.published_at, reverse=True)
                 translator.localize((*ranked, *titles[: config.settings["max_items"]["releases"]]))
             preview = "\n\n".join(
-                part for part in (_translations(events), "\n".join(render_chunks(issue))) if part
+                part for part in (_translations(events), "\n\n".join(render_chunks(issue))) if part
             )
             print(preview)
         _log("dry_run", published=publication is not None, items=int(issue is not None),

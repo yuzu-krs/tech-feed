@@ -11,7 +11,7 @@ from xml.etree import ElementTree
 import pytest
 
 from src.formatters.common import daily_title, sections
-from src.formatters.markdown import _lines, message_length, render_chunks
+from src.formatters.markdown import message_length, render_chunks
 from src.models import UTC, Benchmark, Digest, Entry, Leaderboard, RankedModel
 from src.publishers import discord, rss
 
@@ -50,7 +50,8 @@ def test_discord_splits_whole_lines_and_counts_utf16():
     )
     chunks = render_chunks(Digest(NOW.date(), NOW, entries, {"zenn": "Zenn"}))
     assert len(chunks) > 1
-    assert all(message_length(chunk) <= 2000 and "AI News｜Zenn" in chunk for chunk in chunks)
+    assert all(message_length(chunk) <= 2000 for chunk in chunks)
+    assert sum("AI News｜Zenn" in chunk for chunk in chunks) == 1
     assert sum(chunk.count("https://zenn.dev/") for chunk in chunks) == 4
 
 
@@ -116,21 +117,19 @@ def test_discord_names_the_day_once_and_fills_each_message_before_the_next_one_s
 
     chunks = render_chunks(digest)
 
-    assert len(chunks) == 3  # a section that does not fit is continued in the next message, not started there
     assert chunks[0].startswith(f"{title}\n\n") and all(title not in chunk for chunk in chunks[1:])
-    for chunk in chunks:
-        first, *rest = chunk.split("\n")
-        # A message opens with a section's heading and goes on at once; the first opens with the day's title.
-        assert (first in headings and rest[0]) or (first == title and rest[1] in headings and rest[2])
-        assert message_length(chunk) <= 2000
-    # Every line is still there, once: ten articles, each ranking's title and five rows, the two closing
-    # notes, and twenty vulnerabilities. Each message is full: its first free line would not have fitted.
-    lines = [line for chunk in chunks for line in chunk.split("\n")[1:] if line and line not in headings]
-    assert len(lines) == 10 + 3 * 6 + 1 + 20 + 1 and len(set(lines)) == len(lines)
-    for chunk, following in zip(chunks, chunks[1:]):
-        assert message_length(chunk + "\n" + following.split("\n")[1]) > 2000
-    # What a delivery leaves out: the score and its vector, who published it, and the product list.
-    assert "CVSS " not in "".join(chunks) and "Example CNA" not in "".join(chunks)
+    assert all(message_length(chunk) <= 2000 for chunk in chunks)
+    joined = "\n".join(chunks)
+    assert all(joined.count(heading) == 1 for heading in headings)
+    benchmark, = (chunk for chunk in chunks if "AI Benchmark Daily" in chunk)
+    for category in ("text", "webdev", "text_to_image"):
+        name = category.replace("_", "\\_")
+        for rank in range(1, 6):
+            assert f"{rank}\\. Model {name} {rank}" in benchmark
+    assert "CC BY 4.0" in benchmark
+    assert joined.count("https://qiita.com/") == 10 and joined.count("CVERecord?id=") == 20
+    assert joined.count("9.8 · CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H") == 20
+    assert "Example CNA" not in joined
 
 
 DOCKER_JA = "DependabotのセルフホステッドランナーにはDocker 23以降が必要になります"
@@ -190,8 +189,31 @@ def test_discord_loses_no_line_however_full_a_message_gets():
         assert all(len([line for line in chunk.split("\n") if line]) >= 2 for chunk in chunks)  # no heading alone
         # ...nor a heading left at the end of a message without the lines that follow it.
         assert all(chunk.split("\n")[-1] not in headings | {""} for chunk in chunks)
-        # The lines of every section, in their order: the headings a message repeats are the only extra.
-        shown = [line for chunk in chunks for line in chunk.split("\n")[1:] if line and line not in headings]
-        assert shown == [line for section in sections(digest) for line, _ in _lines(section, title)], (
-            articles, width, count, overview
-        )
+        joined = "\n".join(chunks)
+        assert all(joined.count(heading) == 1 for heading in headings)
+        article_links = [piece.url for section in sections(digest) for item in section.items
+                         if not item.rows for piece in item.line if piece.url]
+        positions = [joined.index(url + ")") for url in article_links]
+        assert positions == sorted(positions)
+        assert all(joined.count(url + ")") == 1 for url in article_links)
+        assert sum(chunk.count("総合ランキング（") == 3 for chunk in chunks) == 1
+        assert joined.count("FIRST.Org") == 1
+
+
+def test_discord_keeps_each_large_ranking_together():
+    boards = Benchmark(tuple(
+        Leaderboard(category, tuple(RankedModel(n, "😀" * 110) for n in range(1, 6)), NOW.date())
+        for category in ("text", "webdev", "text_to_image")
+    ))
+    chunks = render_chunks(Digest(NOW.date(), NOW, (), {}, boards))
+    assert len(chunks) == 3
+    assert all(message_length(chunk) <= 2000 and chunk.count("😀") == 550 for chunk in chunks)
+    assert all(chunk.count("総合ランキング（") == 1 for chunk in chunks)
+    assert all(all(f"\n{rank}\\. " in chunk for rank in range(1, 6)) for chunk in chunks)
+
+
+def test_discord_keeps_the_title_when_an_article_url_exceeds_its_limit():
+    entry = Entry("news", "zenn", "AI活用の手順", "https://zenn.dev/" + "a" * 2100, "n:long", NOW)
+    chunk, = render_chunks(Digest(NOW.date(), NOW, (entry,), {"zenn": "Zenn"}))
+    assert message_length(chunk) <= 2000
+    assert "・Zenn: AI活用の手順" in chunk

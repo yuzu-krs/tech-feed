@@ -15,7 +15,7 @@ from dataclasses import replace
 
 from src.collectors.releases import RELEASE_KEY
 from src.collectors.security import MAX_OVERVIEW, SENTENCE_END, concise
-from src.formatters.common import clean_text, facts, mentions
+from src.formatters.common import clean_text, mentions
 from src.http import HttpClient, HttpError
 from src.models import Entry
 
@@ -50,6 +50,7 @@ INSTRUCTIONS = """\
 - 製品名・ベンダー名・CVE 番号・バージョン番号・ファイル名・パス・関数名・定数名などの固有名詞と識別子、および RCE、XSS、SQL、API などの略語は原文の表記のまま残す。
 - 原文が略語ではなく語を展開して書いている場合は、次の定訳で訳す。原文にない語（remote など）を付け加えない: remote code execution はリモートコード実行、arbitrary code execution は任意のコード実行、remote attacker はリモートの攻撃者、privilege escalation は権限昇格、authentication bypass は認証バイパス、denial of service はサービス拒否、SQL injection は SQL インジェクション、cross-site scripting はクロスサイトスクリプティング、path traversal はパストラバーサル、information disclosure は情報漏洩。
 - 文体は「〜される」「〜おそれがある」のようないい切る報告調で、簡潔に書く。条件・理由・逆接の節の後には読点「、」を置く。改行は入れず、1 つの段落にする。
+- 「Joomla Extension」のような分類名と一般名詞、接続詞は日本語に訳す。製品名は自然に文に組み込む。対象バージョンの境界は「未満」「以下」「〜から〜まで」を使い分ける。
 - 原文が「…」で終わる途中の文なら、訳も途中で「…」で終え、続きを作らない。
 """
 # Changelog titles are asked about on their own: among vulnerability overviews
@@ -75,18 +76,29 @@ TITLE_EXAMPLES = (
     ("Copilotの使用状況メトリクスAPIにユーザーのプルリクエスト活動が追加されました",
      "リポジトリのコードカバレッジビューがパブリックプレビューで利用可能になりました"),
 )
+SECURITY_EXAMPLES = (
+    ("Example Gateway and Example Console contain an authorization issue before 2.0.0.",
+     "Joomla Extension - Acme Widgets 3.0.0-3.0.5 contains an input validation issue."),
+    ("Example GatewayおよびExample Consoleの2.0.0未満に認可の問題がある。",
+     "Joomla拡張機能のAcme Widgets 3.0.0から3.0.5までに入力検証の問題がある。"),
+)
 REQUESTS = (
-    ("security", "summary_ja", INSTRUCTIONS, ()),
+    ("security", "summary_ja", INSTRUCTIONS, SECURITY_EXAMPLES),
     ("releases", "title_ja", TITLE_INSTRUCTIONS, TITLE_EXAMPLES),
 )
 _MARKUP = re.compile(r"[*#`~<>[\]{}|_]")
 _LINK = re.compile(r"https?://")
+_VERSION = re.compile(r"(?<![A-Za-z0-9])\d+(?:\.\d+)+(?:-[A-Za-z][A-Za-z0-9]*)*")
+_UNAUTHENTICATED = re.compile(r"\bunauthenticated\b", re.IGNORECASE)
+_NO_AUTH_JA = re.compile(
+    r"未認証|無認証|認証(?:は|が)?(?:な[しくい]|不要)|"
+    r"認証(?:を受けていない|を必要としない|を行わず|を経ず|されていない)"
+)
 # What a translation must carry unchanged from its source: CVE and GHSA IDs,
 # versions, paths and other dotted names, mixed-case names such as WordPress,
 # model numbers such as JA-A12, acronyms, ports, years and hashes, URLs.
 _PROTECTED = (
     re.compile(r"CVE-[0-9]{4}-[0-9]{4,}|GHSA-(?:[0-9a-z]{4}-){2}[0-9a-z]{4}", re.IGNORECASE),
-    re.compile(r"(?<![A-Za-z0-9])\d+(?:\.\d+)+(?:-[A-Za-z0-9]+)*"),
     re.compile(r"[A-Za-z0-9_-]+(?:[._/][A-Za-z0-9_-]+)+"),
     re.compile(r"(?<![A-Za-z])[A-Za-z]*[a-z][A-Z][A-Za-z0-9]*(?![A-Za-z])"),
     re.compile(r"(?<![A-Za-z0-9])(?=[A-Za-z0-9-]*[A-Z])(?=[A-Za-z0-9-]*[0-9])[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"),
@@ -96,6 +108,7 @@ _PROTECTED = (
     re.compile(r"https?://[^\s.,;:!?()\[\]<>]+"),
 )
 _ABBREVIATION = re.compile(r"[A-Za-z](?:\.[A-Za-z])+")
+_DUPLICATE_LABEL = re.compile(r"^([^:：]+)\s*[:：]\s*\1\s*[:：]\s*", re.IGNORECASE)
 # An acronym Gemini wrote out in Japanese is kept in meaning, though not in writing.
 _SPELLED_OUT = {"rce": "リモートコード実行", "xss": "クロスサイトスクリプティング"}
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL)
@@ -135,7 +148,7 @@ def _protected(source: str) -> set[str]:
         for pattern in _PROTECTED
         for match in pattern.finditer(source)
         for token in match.group(0).split()
-        if not _ABBREVIATION.fullmatch(token)  # "e.g." and "U.S." are words, not paths
+        if not _ABBREVIATION.fullmatch(token) and not re.fullmatch(r"\d[\d.]+-\d[\d.]+", token)
     }
 
 
@@ -158,12 +171,18 @@ def _fault(
         return "markup"
     if _LINK.search(text) and not _LINK.search(source):
         return "markup"
+    if fits is not None and source.endswith("…") and not text.endswith("…"):
+        return "incomplete_sentence"
+    if not set(_VERSION.findall(source)).issubset(_VERSION.findall(text)):
+        return "identifier"
     kept = _squash(text)
     if any(token not in kept and (token not in _SPELLED_OUT or _SPELLED_OUT[token] not in text)
            for token in _protected(source)):
         return "identifier"
     if any(not mentions(text, product) for product in products if mentions(source, product)):
         return "product"
+    if fits is not None and _UNAUTHENTICATED.search(source) and not _NO_AUTH_JA.search(text):
+        return "authentication"
     return ""
 
 
@@ -190,8 +209,8 @@ def _statement(entry: Entry) -> str:
 def _source(entry: Entry, category: str) -> str:
     """The English text an entry of a category has to translate; empty when it has none.
 
-    A changelog entry's title. A vulnerability's overview: what the issue
-    shows, with the affected product in front when the text does not name it.
+    A changelog entry's title or a vulnerability's original overview. Product
+    labels are added at display time, outside the text Gemini translates.
     """
     if entry.category != category:
         return ""
@@ -200,11 +219,8 @@ def _source(entry: Entry, category: str) -> str:
         title = clean_text(entry.title)
         return title if title and not entry.key.startswith(RELEASE_KEY) and not _JAPANESE.search(title) else ""
     text = _statement(entry) if entry.summary else ""
-    products = [clean_text(product) for product in entry.products if clean_text(product)]
-    if text and products and not any(mentions(text, product) for product in products):
-        text = f"{products[0]} — {text}"
     if not text:
-        text = facts(entry).overview  # the catalog's own name of the vulnerability
+        text = clean_text(entry.title) if entry.key != f"security:{entry.title}" else ""
     return text if text and not _JAPANESE.search(text) else ""
 
 
@@ -333,6 +349,7 @@ class Translator:
                 text = text.rstrip("。")  # a title carries no closing period, whatever Gemini added
                 fault = _fault(sources[index], text, fits=None)
             else:
+                text = _DUPLICATE_LABEL.sub(r"\1：", text)
                 fault = _fault(sources[index], text, entry.products)
             if fault:
                 rejected += 1

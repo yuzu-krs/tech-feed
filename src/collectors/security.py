@@ -12,6 +12,9 @@ from typing import NamedTuple
 from urllib.parse import urlsplit
 from zipfile import BadZipFile, ZipFile
 
+from cvss import CVSS2, CVSS3, CVSS4, CVSSError
+from cvss.constants4 import METRICS_MANDATORY as CVSS4_BASE_METRICS
+
 from src.http import HttpClient, HttpError
 from src.models import Advisory, Collection, Entry, Source
 
@@ -51,7 +54,7 @@ ADVISORY_RECORD = "https://github.com/advisories/"
 CVE_NOTICE = ("CVE Program Terms of Use", "https://www.cve.org/Legal/TermsOfUse")
 ADVISORY_NOTICE = ("CC BY 4.0・一部抜粋", "https://creativecommons.org/licenses/by/4.0/")
 CVSS_NOTICE = ("FIRST.Org, Inc. が所有・許可を得て使用", "")
-VECTOR = re.compile(r"[A-Za-z0-9:/.]{1,100}")
+VECTOR = re.compile(r"(?:CVSS:\d+\.\d+/)?[A-Z]+:[A-Z0-9]+(?:/[A-Z]+:[A-Z0-9]+)+", re.IGNORECASE)
 
 
 class Rating(NamedTuple):
@@ -129,7 +132,7 @@ def merge(entries: list[Entry]) -> list[Entry]:
             group, key=lambda entry: (entry.source == "github_advisory", -entry.priority[-1])
         )
         version, publisher, score, vector = _strongest_rating(
-            [Rating(e.cvss_version, e.cvss_source, e.cvss, e.cvss_vector) for e in group if e.cvss]
+            [Rating(e.cvss_version, e.cvss_source, e.cvss, e.cvss_vector) for e in group if e.cvss or e.cvss_vector]
         )
         merged.append(
             replace(
@@ -191,7 +194,7 @@ def credits(entries) -> tuple[Credit, ...]:
     """
     used = {entry.source for entry in entries}
     used |= {"github_advisory" for entry in entries if carries_advisory(entry)}
-    used |= {"cvss" for entry in entries if entry.cvss}
+    used |= {"cvss" for entry in entries if entry.cvss or entry.cvss_vector}
     return tuple(
         Credit(name, url, *notice) for key, name, url, notice in DATABASES if key in used
     )
@@ -234,10 +237,10 @@ def _is_watched(names: list[str], watched: set[str]) -> bool:
     return False
 
 
-def _number(value: object) -> int:
+def _number(value: object) -> int | None:
     if type(value) in (int, float) and 0 <= value <= 10:
         return round(value * 10)
-    return 0
+    return None
 
 
 def _plain(text: object) -> str:
@@ -495,7 +498,7 @@ def _cve_entry(
             for metric_name, value in metric.items():
                 if metric_name.startswith("cvss") and isinstance(value, dict):
                     base = _number(value.get("baseScore"))
-                    if base:
+                    if base is not None:
                         ratings.append(Rating(_cvss_version(metric_name, value), provider, base,
                                              _vector(value.get("vectorString"))))
             if provider.upper() == "CISA-ADP":
@@ -519,7 +522,24 @@ def _cve_entry(
 
 def _vector(value: object) -> str:
     """The CVSS vector of an assessment, when it is a plausible vector string."""
-    return value if isinstance(value, str) and VECTOR.fullmatch(value) else ""
+    return value if isinstance(value, str) and len(value) <= 512 and VECTOR.fullmatch(value) else ""
+
+
+def cvss_matches(score: int, vector: str) -> bool:
+    """Check the published base score without changing the source's vector."""
+    if not _vector(vector) or not 0 <= score <= 100:
+        return False
+    try:
+        if vector.startswith("CVSS:4.0/"):
+            metrics = CVSS4(vector).metrics
+            base_vector = "/".join(["CVSS:4.0", *(f"{key}:{metrics[key]}" for key in CVSS4_BASE_METRICS)])
+            base, = CVSS4(base_vector).scores()
+        else:
+            assessment = CVSS3(vector) if vector.startswith("CVSS:3.") else CVSS2(vector)
+            base = assessment.scores()[0]
+    except CVSSError:
+        return False
+    return round(base * 10) == score
 
 
 def _cvss_version(metric_name: str, value: dict) -> str:
@@ -553,7 +573,9 @@ def _strongest_rating(ratings: list[Rating]) -> Rating:
     Base scores of different CVSS versions are not on the same scale, so a record
     rated under several versions yields one assessment rather than their maximum.
     """
-    return max(ratings, key=lambda rating: (_version_order(rating[0]), rating[2])) if ratings else Rating("", "", 0)
+    return max(
+        ratings, key=lambda rating: (_version_order(rating.version), rating.score, bool(rating.vector))
+    ) if ratings else Rating("", "", 0)
 
 
 def _bulk_records(client: HttpClient, pending: dict) -> dict[str, dict]:
@@ -695,7 +717,7 @@ def _ghsa_ratings(row: dict) -> list[Rating]:
         published.extend(severities.items())
     ratings = []
     for key, value in published:
-        if not isinstance(value, dict) or not (score := _number(value.get("score"))):
+        if not isinstance(value, dict) or (score := _number(value.get("score"))) is None:
             continue
         vector = CVSS_VECTOR.search(value.get("vector_string") or "")
         major = {"cvss_v4": "4", "cvss_v3": "3"}.get(key or "", "")

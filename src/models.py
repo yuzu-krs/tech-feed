@@ -28,7 +28,7 @@ class Entry:
     aliases: tuple[str, ...] = ()
     priority: tuple[int, ...] = ()
     # Advisory details for security entries: affected products, an upstream
-    # overview, and the CVSS base score multiplied by ten (0 when unknown).
+    # overview, and the CVSS base score multiplied by ten (0 and no vector when unknown).
     summary: str = ""
     # The overview in Japanese: empty for an upstream overview that is already
     # Japanese or when Gemini could not translate the English one.

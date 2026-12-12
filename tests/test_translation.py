@@ -168,7 +168,7 @@ def test_the_key_travels_in_a_request_header_only():
         "temperature": 0, "maxOutputTokens": translation.MAX_OUTPUT_TOKENS,
         "responseMimeType": "application/json", "responseSchema": {"type": "ARRAY", "items": {"type": "STRING"}},
     }
-    assert request["contents"] == [{
+    assert request["contents"][-1:] == [{
         "role": "user", "parts": [{"text": json.dumps([UPLOAD], ensure_ascii=False)}],
     }]
     assert "補足・推測せず" in request["systemInstruction"]["parts"][0]["text"]
@@ -217,12 +217,12 @@ def test_english_release_titles_are_asked_about_on_their_own_after_the_overviews
     instructions = [json.loads(call["body"])["systemInstruction"]["parts"][0]["text"] for call in gemini.calls]
     assert "脆弱性情報の英日翻訳者" in instructions[0] and "Changelog" in instructions[1]
     assert all(call["headers"]["x-goog-api-key"] == KEY for call in gemini.calls)
-    # The request about titles opens with an exchange the model can copy; the one about overviews does not.
+    # Each request opens with examples tailored to the text being translated.
     turns = json.loads(gemini.calls[1]["body"])["contents"]
     assert [turn["role"] for turn in turns] == ["user", "model", "user"]
     assert json.loads(turns[0]["parts"][0]["text"]) == list(translation.TITLE_EXAMPLES[0])
     assert json.loads(turns[1]["parts"][0]["text"]) == list(translation.TITLE_EXAMPLES[1])
-    assert [turn["role"] for turn in json.loads(gemini.calls[0]["body"])["contents"]] == ["user"]
+    assert [turn["role"] for turn in json.loads(gemini.calls[0]["body"])["contents"]] == ["user", "model", "user"]
     assert result == (
         replace(docker, title_ja=DOCKER_JA), replace(vulnerability, summary_ja=UPLOAD_JA), tag,
         replace(billing, title_ja=BILLING_JA), japanese, _news(5),
@@ -477,6 +477,7 @@ CHANGED = [
     (XERTE, UPLOAD, "脆弱性が存在する。", "length"),  # a summary, not a translation
     (XERTE, UPLOAD, LONG, "length"),  # longer than an issue shows of one overview
     (XERTE, UPLOAD, UPLOAD, "not_japanese"),
+    (XERTE, UPLOAD, UPLOAD_JA.replace("認証なし", "認証済み"), "authentication"),
     (XERTE, UPLOAD, "Xerte Online Toolkits 3.13.8未満および3.14.1は、website_code/php/import/import.php経由で"
                     "**認証なしの攻撃者**がPHPコードをアップロードできる。", "markup"),
     (XERTE, UPLOAD, "Xerte Online Toolkits 3.13.8未満および3.14.1には脆弱性がある（https://evil.example/ を参照）。",
@@ -548,10 +549,38 @@ def test_a_translation_that_keeps_names_versions_and_identifiers_is_accepted(pro
     translator, events = _recorded(gemini)
     assert translator.localize((entry,))[0].summary_ja == reply
     assert _report(events) == [("translation_ok", {"category": "security", "model": MODEL, "translated": 1, "rejected": 0})]
-    # Gemini was asked about the whole overview the issue shows, with the product in
-    # front of it only when the overview does not name it.
-    shown = gemini.sent()[0]
-    assert shown == source or (products and shown == f"{products[0]} — {source}")
+    assert gemini.sent() == [source]
+
+
+@pytest.mark.parametrize(("products", "source", "reply", "expected"), (
+    (
+        ("Example Gateway and Example Console", "Example Gateway", "Example Console"),
+        "Example Gateway and Example Console contain an authorization issue.",
+        "Example GatewayおよびExample Consoleには認可の問題がある。",
+        "Example GatewayおよびExample Consoleには認可の問題がある。",
+    ),
+    (
+        ("example.com Acme Widgets extension for Joomla",),
+        "Joomla Extension - example.com - An input validation issue in Acme Widgets 3.0.0-3.0.5.",
+        "Joomla拡張機能のAcme Widgets（example.com）3.0.0から3.0.5までに入力検証の問題がある。",
+        "Joomla拡張機能のAcme Widgets（example.com）3.0.0から3.0.5までに入力検証の問題がある。",
+    ),
+    (
+        ("Example Suite 2.25", "feast (pip)"),
+        "Feast: feast: unsafe deserialization.",
+        "Feast: feast: 安全でないデシリアライズが行われる。",
+        "Feast：安全でないデシリアライズが行われる。",
+    ),
+))
+def test_security_translates_connectors_and_version_ranges_without_repeating_the_product(
+    products, source, reply, expected,
+):
+    gemini = Gemini(reply)
+    translator, _ = _recorded(gemini)
+    translated, = translator.localize((_cve(1, source, products),))
+    assert gemini.sent() == [source]
+    assert translated.summary_ja == expected
+    assert facts(translated).overview == expected
 
 
 # One opening sentence of 174 characters: too long for an issue's line, short enough for its Japanese.

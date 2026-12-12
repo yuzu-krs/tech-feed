@@ -386,6 +386,11 @@ def test_one_cvss_version_is_published_and_its_provider_is_named():
     ))
     assert (only_old.cvss, only_old.cvss_version, only_old.cvss_source) == (75, "2.0", "")
     assert security._vector("CVSS:3.1/AV:N<script>") == ""
+    long_vector = (
+        "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+        "/E:A/CR:H/IR:H/AR:H/MAV:N/MAC:L/MAT:N/MPR:N/MUI:N"
+    )
+    assert len(long_vector) > 100 and security._vector(long_vector) == long_vector
 
 
 def test_merged_records_keep_one_cvss_version_for_display_and_ranking():
