@@ -10865,7 +10865,7 @@
       },
       {
         "content": "・[CVE-2026-136989](https://www.cve.org/CVERecord?id=CVE-2026-136989)：Apache Tomcat: HTTP/2 stream close during async processing can lead to request/response mix-up（9.8 · CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H）\n出典 [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)・[CVE List V5](https://www.cve.org/)（[CVE Program Terms of Use](https://www.cve.org/Legal/TermsOfUse)）・[CVSS](https://www.first.org/cvss/)（FIRST.Org, Inc. が所有・許可を得て使用）。概要の日本語訳はGemini APIによる機械翻訳です。\n\n**🚀 Release News｜GitHub Changelog**\n・[GitHub MCPサーバーでGitHub Code Qualityの検出結果を一覧表示する](https://blog.github.com/changelog/2026-12-17-list-github-code-quality-findings-with-the-github-mcp-server/)\n・[プルリクエストの概要からチェックの再実行とレビューの管理を行う](https://blog.github.com/changelog/2026-12-17-pull-request-overview-page-improvements-public-preview/)\n・[dotfilesを使用してクラウド上のGitHub Copilotをカスタマイズする](https://blog.github.com/changelog/2026-12-17-sync-your-copilot-customizations-to-the-cloud-with-dotfiles/)\n・[シークレットリスク評価にエンタープライズの公開漏洩が表示されるようになりました](https://blog.github.com/changelog/2026-12-17-secret-risk-assessments-show-enterprise-public-leaks/)\n・[GitHub Code Qualityは有効にする前に課金のチェックを行います](https://blog.github.com/changelog/2026-12-17-billing-prerequisites-for-enabling-code-quality-ga/)\n・[GitHub CopilotがXcodeで一般提供開始になりました](https://blog.github.com/changelog/2026-12-16-github-copilot-in-xcode-now-in-stable-ga/)\nタイトルの日本語訳はGemini APIによる機械翻訳です。",
-        "status": "pending"
+        "status": "inflight"
       }
     ]
   },
