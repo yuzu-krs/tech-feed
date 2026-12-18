@@ -232,11 +232,11 @@ def _ranking(board: Leaderboard) -> Item:
         parts = [clean_text(model.name)]
         if board.category == "agent":
             if model.agent_score is not None:
-                parts.append(f"IPS {model.agent_score:+.3f}")
+                parts.append(f"評価スコア {model.agent_score:+.3f}")
             if model.cost_per_task is not None:
-                parts.append(f"${model.cost_per_task:.2f}/タスク")
+                parts.append(f"1タスク費用 ${model.cost_per_task:.2f}")
             if model.session_count is not None:
-                parts.append(f"{model.session_count:,}セッション")
+                parts.append(f"評価セッション数 {model.session_count:,}")
         elif board.category == "coding":
             if model.rating is not None:
                 parts.append(f"{model.rating:.0f}点")
@@ -266,7 +266,10 @@ def _notes(category: str, entries: tuple[Entry, ...], benchmark: Benchmark | Non
         credit = (Piece("出典 "), Piece("Arena Team, Arena Leaderboard Dataset", ARENA_DATASET), Piece("（"),
                   Piece("CC BY 4.0", CC_BY), Piece(f"、{clean_text(ranking_note(benchmark))}）"))
         if any(board.category == "agent" for board in benchmark.leaderboards):
-            return (credit, (Piece("IPSは公式評価値、タスク単価は中央値（USD）。"),))
+            return (credit, (Piece(
+                "評価スコア（IPS）は平均的なモデルと比較した評価値で、高いほど良い評価です。"
+                "1タスク費用は中央値（米ドル）、評価セッション数は評価対象となった利用セッションの数です。"
+            ),))
         return (credit,)
     notes = []
     if category == "security" and (credit := _credit(entries)):
