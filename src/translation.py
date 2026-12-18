@@ -350,7 +350,7 @@ class Translator:
                 fault = _fault(sources[index], text, fits=None)
             else:
                 text = _DUPLICATE_LABEL.sub(r"\1：", text)
-                fault = _fault(sources[index], text, entry.products)
+                fault = _fault(sources[index], text, entry.products, max(MAX_OVERVIEW, len(sources[index])))
             if fault:
                 rejected += 1
                 self._log("translation_rejected", id=entry.title, reason=fault, source=sources[index],

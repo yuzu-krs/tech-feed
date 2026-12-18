@@ -282,6 +282,18 @@ def _cve_record(identifier, **cna):
             "containers": {"cna": cna}}
 
 
+def test_selected_kev_gets_verified_cvss_even_below_the_cve_selection_threshold():
+    source = Source("cve_list_v5", "CVE", "security", "cve", "https://example.com/delta.json")
+    identifier = "CVE-2026-0001"
+    entry = Entry("security", "cisa_kev", "Example", "https://example.com", f"security:{identifier}", NOW)
+    vector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"
+    client = Client(_cve_record(identifier, metrics=[{"cvssV3_1": {"baseScore": 5.3, "vectorString": vector}}]))
+    rated, = security.fill_scores((entry,), client, source)
+    assert (rated.cvss, rated.cvss_vector, rated.source) == (53, vector, entry.source)
+    assert security.fill_scores((rated,), client, source) == (rated,) and len(client.calls) == 1
+    assert security.fill_scores((entry,), Client({}), source) == (entry,)
+
+
 def test_cve_record_carries_products_overview_and_score():
     source = Source("cve_list_v5", "CVE", "security", "cve", "https://example.com/delta.json")
     record = _cve_record(

@@ -56,14 +56,14 @@ def test_ai_news_keeps_a_place_for_every_publisher_that_has_an_article():
     chosen = _choose(config, state.new_state(), {"news": candidates}, set(), [], NOW)
 
     news = [entry for entry in chosen if entry.category == "news"]
-    assert len(news) == config.settings["max_items"]["news"] == 20
-    # No publisher takes every place while another has an article; the places left go to the newest of the rest.
+    assert len(news) == 9
+    # No publisher takes every place while another has an article; each gets at most seven.
     assert {_article(0, "zenn_1", "z"), _article(0, "gigazine", "g")} <= set(news)
-    assert [entry.key for entry in news] == [*(f"item:{n}" for n in range(20, 2, -1)), "item:z", "item:g"]
+    assert [entry.key for entry in news] == [*(f"item:{n}" for n in range(20, 13, -1)), "item:z", "item:g"]
     # Shown newest first within its publisher, the oldest articles still read where the section lists them.
     section, = (section for section in sections(Digest(NOW.date(), NOW, chosen, {s.id: s.name for s in config.sources})) if section.category == "news")
     assert section.heading == "🤖 AI News"
-    assert [item.publisher[:4] for item in section.items] == ["Zenn", *(["Qiit"] * 18), "GIGA"]
+    assert [item.publisher[:4] for item in section.items] == ["Zenn", *(["Qiit"] * 7), "GIGA"]
 
 
 def test_with_too_few_places_the_publishers_with_the_newest_articles_keep_one():
@@ -148,7 +148,7 @@ def test_model_precedence_and_limit_do_not_carry_over():
     }
     chosen = _choose(config, run, candidates, set(), [], NOW)
     assert model in chosen and tutorial in chosen and release_coverage not in chosen
-    assert [value for value in chosen if value.category == "news"] == [tutorial, *reversed(entries)]
+    assert [value for value in chosen if value.category == "news"] == [tutorial, *reversed(entries[-6:])]
     assert _choose(config, run, candidates, set(), [], NOW + timedelta(days=1)) == ()
 
 

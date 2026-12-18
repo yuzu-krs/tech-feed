@@ -135,8 +135,7 @@ def test_discord_names_the_day_once_and_fills_each_message_before_the_next_one_s
 DOCKER_JA = "DependabotのセルフホステッドランナーにはDocker 23以降が必要になります"
 
 
-def test_a_sections_closing_note_moves_with_the_entry_above_it():
-    """A note never opens a message on its own: the entry it closes goes along with it."""
+def test_section_gap_survives_discord_message_boundary():
     heading = "**🚀 Release News｜GitHub Changelog**"
     item = f"・[{DOCKER_JA}](https://blog.github.com/changelog/1)"
     note = "タイトルの日本語訳はGemini APIによる機械翻訳です。"
@@ -153,14 +152,12 @@ def test_a_sections_closing_note_moves_with_the_entry_above_it():
         assert 1 <= len(chunks) <= 2 and all(message_length(chunk) <= 2000 for chunk in chunks)
         last = chunks[-1].split("\n")
         if len(chunks) == 2:
-            # The release is in the second message beside its note, either because it was carried there
-            # with the note, or because it did not fit in the first message at all. The first message
-            # keeps the news and ends there: no heading is left without the lines that follow it.
-            assert last == [heading, item, note]
+            assert last == ["\u200b", heading, item]
             assert chunks[0].split("\n")[-1].startswith("・[")
-            carried = carried or message_length(chunks[0] + f"\n\n{heading}\n{item}") <= 2000
+            carried = True
         else:
-            assert last[-2:] == [item, note]
+            assert last[-3:] == ["", heading, item]
+        assert note not in chunks[-1]
     assert carried
 
 

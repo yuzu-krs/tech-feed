@@ -216,6 +216,12 @@ def prepare_issue(
     if not entries and ranking is None:
         _log("no_daily_issue", day=day_key)
         return None
+    cve_source = next((source for source in config.sources if source.id == "cve_list_v5"), None)
+    if cve_source:
+        entries = security.fill_scores(entries, client, cve_source)
+        run_state["seen"] = sorted(set(run_state["seen"]) | {
+            f"{entry.key}:critical" for entry in entries if entry.category == "security" and entry.cvss >= 90
+        })
     if translator is not None:
         # Only what this issue publishes reaches Gemini, and the Japanese it
         # returns is saved with the issue: a rerun never translates again.

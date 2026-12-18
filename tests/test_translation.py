@@ -594,6 +594,23 @@ WHOLE_JA = (
 )
 
 
+def test_long_japanese_translation_survives_the_short_preview_limit():
+    source = (
+        "Example Suite contains an OS command injection vulnerability in the Audio, Web and Video Conferencing "
+        "(AWV) component that could allow an authenticated remote attacker with administrative privileges to "
+        "execute arbitrary commands within the context of the system due to improper handling of user-controlled input."
+    )
+    japanese = (
+        "Example SuiteのAudio, Web and Video Conferencing（AWV）コンポーネントにOSコマンドインジェクションの"
+        "脆弱性が含まれており、ユーザーにより制御された入力の不適切な取り扱いにより、管理者の権限を持つ認証された"
+        "リモートの攻撃者がシステムのコンテキスト内で任意のコマンドを実行するおそれがある。"
+    )
+    assert 160 < len(japanese) <= len(source)
+    translator, _ = _recorded(Gemini(japanese))
+    result, = translator.localize((_cve(1, source, ("Example Suite",)),))
+    assert facts(result).overview == japanese
+
+
 def test_a_sentence_the_issue_cuts_is_translated_whole():
     entry = _cve(1, WHOLE, MEMPHIS)
     assert len(WHOLE) > 160 and facts(entry).overview.endswith("administrative access when…")
@@ -693,7 +710,7 @@ def test_an_issue_translates_the_titles_it_publishes_and_saves_them_with_itself(
     assert [value["title_ja"] for value in run["digests"]["2026-12-07"]["entries"]] == [EXPIRED_JA, BILLING_JA]
     note = "タイトルの日本語訳はGemini APIによる機械翻訳です。"
     # Discord escapes Markdown punctuation, so look for a title without any.
-    assert any(BILLING_JA in part["content"] and note in part["content"] for part in run["discord"]["2026-12-07"])
+    assert any(BILLING_JA in part["content"] and note not in part["content"] for part in run["discord"]["2026-12-07"])
     # The same day again: the saved issue is final, so nothing is translated a second time.
     assert prepare_issue(config, run, object(), NOW + timedelta(hours=1), translator=translator) == issue
     assert len(gemini.calls) == 1

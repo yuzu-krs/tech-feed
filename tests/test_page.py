@@ -71,15 +71,15 @@ def _digest(entries: tuple[Entry, ...], day=date(2026, 12, 6)) -> Digest:
 
 
 def test_security_items_read_as_identifier_then_score_then_overview():
-    # A CISA record without a description: the catalog's own name of the vulnerability follows the CVE ID.
+    # A CISA record without a description: show a Japanese link prompt.
     bare = Entry("security", "cisa_kev", "Older record", "https://example.com/kev", "security:CVE-2026-0002", NOW)
     html = ElementTree.fromstring(rss.render(_digest((_vulnerability(), bare)), FEED_URL)).findtext(
         "./channel/item/description"
     )
     # The score links to the complete vector after the CVE ID.
     assert (
-        f'<li><a href="{RECORD}">CVE-2026-0001</a>（CVSS <a href="{SCORE_URL}">9.8</a>）：Example Gateway — RCE &lt;in&gt; the &amp; gateway</li>'
-        '<li><a href="https://www.cve.org/CVERecord?id=CVE-2026-0002">CVE-2026-0002</a>：Older record</li>'
+        f'<li><a href="{RECORD}">CVE-2026-0001</a>（CVSS <a href="{SCORE_URL}">9.8</a>）：Example Gatewayの脆弱性。詳細はリンク先をご確認ください。</li>'
+        '<li><a href="https://www.cve.org/CVERecord?id=CVE-2026-0002">CVE-2026-0002</a>（CVSS 未取得）：詳細はリンク先をご確認ください。</li>'
     ) in html
     assert f'<a href="{SCORE_URL}">9.8</a>' in html
     assert html.count("<li>") == 2
@@ -189,7 +189,7 @@ def test_page_shows_linked_cvss_score_and_records_behind_a_vulnerability():
     html = page.render(_digest((advisory, known, legacy)), FEED_URL).decode("utf-8")
     record = '<a href="{}" rel="noopener noreferrer">{}</a>'
     kev = "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-0002"
-    overview = "：Example Gateway — RCE &lt;in&gt; the &amp; gateway</span>"
+    overview = "：Example Gatewayの脆弱性。詳細はリンク先をご確認ください。</span>"
 
     # Each vulnerability is one line: the overview, then the records behind it.
     assert (
@@ -230,16 +230,11 @@ def test_page_omits_what_the_sources_did_not_provide():
     raw = page.render(_digest((plain, unrated)), FEED_URL)
     html = raw.decode("utf-8")
     content = html[html.index("<body>"): html.index("<script>")]
-    # Neither has an overview or a record behind it, so each is a bare link: a score alone is never shown.
-    assert (
-        f'<ul class="vulns"><li><a href="{RECORD}" rel="noopener noreferrer">CVE-2026-0001</a></li>'
-        '<li><a href="https://www.cve.org/CVERecord?id=CVE-2026-0002" rel="noopener noreferrer">CVE-2026-0002</a>'
-        "</li></ul>" in html
-    )
+    assert content.count("（CVSS 未取得）") == 2
     assert "CVSS 8.2" not in html and "CVSS v" not in content and "vector" not in content
     assert "CISA KEV" not in content
     assert "CVE Program Terms of Use" in content and "FIRST" in content
-    assert [attrs for tag, attrs in Document(raw).tags if tag == "li"] == [{}, {}]
+    assert [attrs for tag, attrs in Document(raw).tags if tag == "li"] == [{"class": "vuln"}] * 2
 
 
 def test_deliveries_hide_a_score_that_disagrees_with_the_published_vector():
@@ -360,7 +355,7 @@ def test_an_overview_collected_at_full_length_still_reads_concisely():
 def test_a_translated_overview_reads_the_same_in_the_feed_the_page_and_discord():
     japanese = _vulnerability(summary_ja="認証なしの攻撃者がファイルを読める脆弱性が存在する。",
                               aliases=("security:GHSA-23hp-3jrh-7fpw", "security:CVE-2026-0001:kev"))
-    # An overview Gemini could not translate stays English; one it answered is escaped like any upstream text.
+    # An untranslated overview gets a Japanese link prompt; one it answered is escaped like any upstream text.
     english = _vulnerability(key="security:CVE-2026-0002", title="CVE-2026-0002",
                              url="https://www.cve.org/CVERecord?id=CVE-2026-0002")
     hostile = _vulnerability(key="security:CVE-2026-0003", title="CVE-2026-0003",
@@ -388,16 +383,14 @@ def test_a_translated_overview_reads_the_same_in_the_feed_the_page_and_discord()
     )
     assert (
         f"・[CVE-2026-0001]({RECORD})（CVSS [9.8]({SCORE_URL})）{translated}（[CISA KEV 登録済み]({kev})、"
-        f"[GitHub Advisory]({advisory})）\n\n"
-        f"・[CVE-2026-0002](https://www.cve.org/CVERecord?id=CVE-2026-0002)（CVSS [9.8]({SCORE_URL})）：Example Gateway — "
-        "RCE \\<in\\> the & gateway" in markdown
+        f"[GitHub Advisory]({advisory})）\n"
+        f"・[CVE-2026-0002](https://www.cve.org/CVERecord?id=CVE-2026-0002)（CVSS [9.8]({SCORE_URL})）："
+        "Example Gatewayの脆弱性。詳細はリンク先をご確認ください。" in markdown
     )
-    assert "RCE &lt;in&gt; the &amp; gateway" in description and "RCE &lt;in&gt; the &amp; gateway" in page_html
-    assert "RCE \\<in\\> the & gateway" in markdown
-    assert description.count(note) == 1 and page_html.count(note) == 1 and markdown.count(note) == 1
-    assert f"<p>{note}</p>" in description and f'<p class="credit">{note}</p>' in page_html
+    for output in (description, page_html, markdown):
+        assert "詳細はリンク先をご確認ください。" in output and note not in output
+        assert "一部抜粋・日本語訳" in output
     assert markdown.count("CISA KEV 登録済み") == 1 and "CC BY 4.0" in markdown and "FIRST" in markdown
-    assert markdown.endswith("）。概要の日本語訳はGemini APIによる機械翻訳です。")
     assert all(markup not in output for output in (description, page_html) for markup in RAW_MARKUP)
     document = Document(raw)
     assert document.errors == [] and document.stack == []
@@ -432,12 +425,12 @@ def test_a_translated_release_title_reads_the_same_in_the_feed_the_page_and_disc
     note = "タイトルの日本語訳はGemini APIによる機械翻訳です。"
     links = tuple(f"https://blog.github.com/changelog/{number}" for number in (1, 2, 3))
 
-    # Release News is the last section, and it ends with the note once anything in it was translated.
+    # Release News is the last section, and ends with the final link.
     assert description.endswith(
         f'<h3>🚀 Release News｜GitHub Changelog</h3><ul>'
         f'<li><a href="{links[0]}">{DOCKER_JA}</a></li>'
         f'<li><a href="{links[1]}">{BILLING}</a></li>'
-        f'<li><a href="{links[2]}">Billing &lt;b&gt;</a></li></ul><p>{note}</p>'
+        f'<li><a href="{links[2]}">Billing &lt;b&gt;</a></li></ul>'
     )
     assert (
         '<section class="section cat-releases" aria-labelledby="2026-12-06-releases">'
@@ -446,14 +439,14 @@ def test_a_translated_release_title_reads_the_same_in_the_feed_the_page_and_disc
         f'<ul class="links"><li><a href="{links[0]}" rel="noopener noreferrer">{DOCKER_JA}</a></li>'
         f'<li><a href="{links[1]}" rel="noopener noreferrer">{BILLING}</a></li>'
         f'<li><a href="{links[2]}" rel="noopener noreferrer">Billing &lt;b&gt;</a></li></ul>'
-        f'<p class="credit">{note}</p></section>' in page_html
+        '</section>' in page_html
     )
     assert markdown.endswith(
         "**🚀 Release News｜GitHub Changelog**\n"
-        f"・[{DOCKER_JA}]({links[0]})\n・[{BILLING}]({links[1]})\n・[Billing \\<b\\>]({links[2]})\n{note}"
+        f"・[{DOCKER_JA}]({links[0]})\n・[{BILLING}]({links[1]})\n・[Billing \\<b\\>]({links[2]})"
     )
-    assert description.count(note) == 1 and page_html.count(note) == 1 and markdown.count(note) == 1
-    # Security News states what it translates of its own text; Release News never shows its English beside the Japanese.
+    assert all(note not in output for output in (description, page_html, markdown))
+    # Release News never shows its English beside the Japanese.
     assert "概要の日本語訳" not in description and DOCKER not in description and DOCKER not in page_html
 
     # A translation Gemini gave is upstream text too: the page and the feed carry it escaped.
@@ -644,14 +637,14 @@ def test_the_feed_the_page_and_discord_show_the_same_lines_and_links_in_the_same
         "🤖 AI News", "🆕 New AI Models｜Qwen", "📊 AI Benchmark Daily｜LM Arena",
         "🔐 Security News｜CVE", "🚀 Release News｜GitHub Changelog",
     ]
-    assert "1. text 1" in lines and "5. text_to_image 5" in lines and "CVE-2026-0003" in lines
+    assert "1. text 1" in lines and "5. text_to_image 5" in lines and "CVE-2026-0003（CVSS 未取得）" in lines
     # New AI Models is a section like the others: its heading, then each model linked to where it was published.
     models = lines.index("🆕 New AI Models｜Qwen")
     assert lines[models + 1] == "Qwen3-32B"
     assert ("Qwen3-32B", "https://huggingface.co/Qwen/Qwen3-32B") in links
     assert any(line.endswith("（CISA KEV 登録済み、GitHub Advisory）") for line in lines)
     assert sum("（CVSS 9.8）" in line for line in lines) == 2
-    assert "CC BY 4.0" in closing and "CVE Program Terms of Use" in closing and closing.count("機械翻訳") == 2
+    assert "CC BY 4.0" in closing and "CVE Program Terms of Use" in closing and "機械翻訳" not in closing
 
     description = ElementTree.fromstring(rss.render(digest, FEED_URL)).findtext("./channel/item/description")
     html = page.render(digest, FEED_URL).decode("utf-8")

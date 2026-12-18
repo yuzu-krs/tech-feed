@@ -11118,106 +11118,6 @@
         },
         {
           "aliases": [
-            "qiita:ee6d6bfbb9c1f544a128"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://qiita.com/WiseYaroslav28/items/ee6d6bfbb9c1f544a128",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T14:08:51+00:00",
-          "source": "qiita",
-          "summary": "",
-          "summary_ja": "",
-          "title": "Gemini Decision 2を初日導入：5つのAI IDEでローカル記憶を共有するCrossMem v1.12.20の実測ベンチマーク（665ms・40/40点）",
-          "title_ja": "",
-          "url": "https://qiita.com/WiseYaroslav28/items/ee6d6bfbb9c1f544a128"
-        },
-        {
-          "aliases": [
-            "qiita:0bb7c2e4d22ab0883e07"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://qiita.com/whitemarshall/items/0bb7c2e4d22ab0883e07",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T13:02:57+00:00",
-          "source": "qiita",
-          "summary": "",
-          "summary_ja": "",
-          "title": "主要LLMランキングとコスト比較：6大ベンチマーク・課金実態・用途別選定【2026-12】",
-          "title_ja": "",
-          "url": "https://qiita.com/whitemarshall/items/0bb7c2e4d22ab0883e07"
-        },
-        {
-          "aliases": [
-            "qiita:81a770b260a72740f13d"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://qiita.com/hervekom37/items/81a770b260a72740f13d",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T12:41:21+00:00",
-          "source": "qiita",
-          "summary": "",
-          "summary_ja": "",
-          "title": "Enterprise AI Agent Platformの設計：社内ナレッジ連携からガバナンスまで",
-          "title_ja": "",
-          "url": "https://qiita.com/hervekom37/items/81a770b260a72740f13d"
-        },
-        {
-          "aliases": [
-            "qiita:ab463fea5aa9361fe729"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://qiita.com/Xim2jp/items/ab463fea5aa9361fe729",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T11:42:14+00:00",
-          "source": "qiita",
-          "summary": "",
-          "summary_ja": "",
-          "title": "プロンプトインジェクションは防ぎきれない。Claude Codeで最初に塞ぐ4つの入口",
-          "title_ja": "",
-          "url": "https://qiita.com/Xim2jp/items/ab463fea5aa9361fe729"
-        },
-        {
-          "aliases": [
-            "qiita:4e955b6d0e39042f2fea"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://qiita.com/ai_ops_memo/items/4e955b6d0e39042f2fea",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T09:49:58+00:00",
-          "source": "qiita",
-          "summary": "",
-          "summary_ja": "",
-          "title": "Claude Codeのトークンを食っていたのはMCPではなく自分のCLAUDE.mdだった（実測）",
-          "title_ja": "",
-          "url": "https://qiita.com/ai_ops_memo/items/4e955b6d0e39042f2fea"
-        },
-        {
-          "aliases": [
             "guid:zenn:https://zenn.dev/litalico/articles/caec085e098df5"
           ],
           "category": "news",
@@ -11238,86 +11138,6 @@
         },
         {
           "aliases": [
-            "qiita:fd7f848d424bf14a626d"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://qiita.com/Y-Nakayama_5553/items/fd7f848d424bf14a626d",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T07:46:43+00:00",
-          "source": "qiita",
-          "summary": "",
-          "summary_ja": "",
-          "title": "請求書チェックをAIエージェント化して業務効率化してみた",
-          "title_ja": "",
-          "url": "https://qiita.com/Y-Nakayama_5553/items/fd7f848d424bf14a626d"
-        },
-        {
-          "aliases": [
-            "qiita:57a6befe0e058a0b8475"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://qiita.com/tokeisan/items/57a6befe0e058a0b8475",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T07:12:35+00:00",
-          "source": "qiita",
-          "summary": "",
-          "summary_ja": "",
-          "title": "自宅サーバーのローカルLLMで、Djangoのサイトに執筆アシストと英語版の自動作成を付けた話",
-          "title_ja": "",
-          "url": "https://qiita.com/tokeisan/items/57a6befe0e058a0b8475"
-        },
-        {
-          "aliases": [
-            "qiita:6a979f6cbd28ce13b881"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://qiita.com/wqtfdmscd/items/6a979f6cbd28ce13b881",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T05:37:55+00:00",
-          "source": "qiita",
-          "summary": "",
-          "summary_ja": "",
-          "title": "【1,006作品検証】Kling 4.5 AIアニメ白書＆11スタイル実践図鑑：746人のプロンプト統計・2コマ打ち・漫画アニメ化完全レシピ",
-          "title_ja": "",
-          "url": "https://qiita.com/wqtfdmscd/items/6a979f6cbd28ce13b881"
-        },
-        {
-          "aliases": [
-            "qiita:1f48b643cfefb020f2a3"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://qiita.com/hisashi-ito/items/1f48b643cfefb020f2a3",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T04:18:57+00:00",
-          "source": "qiita",
-          "summary": "",
-          "summary_ja": "",
-          "title": "TypeSafe AI の Jev 1.16 を日本語のベンチマークで 1.14 と比べた",
-          "title_ja": "",
-          "url": "https://qiita.com/hisashi-ito/items/1f48b643cfefb020f2a3"
-        },
-        {
-          "aliases": [
             "guid:gigazine:https://gigazine.net/news/20261218-anthropic-claude-conjectures/"
           ],
           "category": "news",
@@ -11335,6 +11155,26 @@
           "title": "AnthropicがAIで見つけた270件の科学的発見の候補を公開し検証に最大161億円を提供",
           "title_ja": "",
           "url": "https://gigazine.net/news/20261218-anthropic-claude-conjectures/"
+        },
+        {
+          "aliases": [
+            "guid:zenn:https://zenn.dev/nolto/articles/8c2aa7ec06ff93"
+          ],
+          "category": "news",
+          "cvss": 0,
+          "cvss_source": "",
+          "cvss_vector": "",
+          "cvss_version": "",
+          "key": "url:https://zenn.dev/nolto/articles/8c2aa7ec06ff93",
+          "priority": [],
+          "products": [],
+          "published_at": "2026-12-18T03:00:05+00:00",
+          "source": "zenn_6",
+          "summary": "",
+          "summary_ja": "",
+          "title": "Claude Code・Codex の進捗を社外に共有するとき、ロードマップを公開する前に決める 3 つのこと",
+          "title_ja": "",
+          "url": "https://zenn.dev/nolto/articles/8c2aa7ec06ff93"
         },
         {
           "aliases": [
@@ -11438,14 +11278,34 @@
         },
         {
           "aliases": [
-            "security:CVE-2026-155117:active",
-            "security:CVE-2026-155117:kev"
+            "guid:zenn:https://zenn.dev/minoryorg/articles/ai-blog-quality-gate"
           ],
-          "category": "security",
+          "category": "news",
           "cvss": 0,
           "cvss_source": "",
           "cvss_vector": "",
           "cvss_version": "",
+          "key": "url:https://zenn.dev/minoryorg/articles/ai-blog-quality-gate",
+          "priority": [],
+          "products": [],
+          "published_at": "2026-12-17T23:25:05+00:00",
+          "source": "zenn_2",
+          "summary": "",
+          "summary_ja": "",
+          "title": "AI 記事の公開判定のあとに本文が変わったら予約しない：sha256 の指紋で判定と予約をつなぐ",
+          "title_ja": "",
+          "url": "https://zenn.dev/minoryorg/articles/ai-blog-quality-gate"
+        },
+        {
+          "aliases": [
+            "security:CVE-2026-155117:active",
+            "security:CVE-2026-155117:kev"
+          ],
+          "category": "security",
+          "cvss": 78,
+          "cvss_source": "mitre",
+          "cvss_vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+          "cvss_version": "3.1",
           "key": "security:CVE-2026-155117",
           "priority": [
             1,
@@ -11473,10 +11333,10 @@
             "security:CVE-2026-155112:kev"
           ],
           "category": "security",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
+          "cvss": 88,
+          "cvss_source": "mitre",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+          "cvss_version": "3.1",
           "key": "security:CVE-2026-155112",
           "priority": [
             1,
@@ -11504,10 +11364,10 @@
             "security:CVE-2026-155111:kev"
           ],
           "category": "security",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
+          "cvss": 81,
+          "cvss_source": "mitre",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+          "cvss_version": "3.1",
           "key": "security:CVE-2026-155111",
           "priority": [
             1,
@@ -11535,10 +11395,10 @@
             "security:CVE-2026-152079:kev"
           ],
           "category": "security",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
+          "cvss": 88,
+          "cvss_source": "Acronis",
+          "cvss_vector": "CVSS:3.0/AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+          "cvss_version": "3.0",
           "key": "security:CVE-2026-152079",
           "priority": [
             1,
@@ -11566,10 +11426,10 @@
             "security:CVE-2026-152070:kev"
           ],
           "category": "security",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
+          "cvss": 88,
+          "cvss_source": "Acronis",
+          "cvss_vector": "CVSS:3.0/AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+          "cvss_version": "3.0",
           "key": "security:CVE-2026-152070",
           "priority": [
             1,
@@ -11597,10 +11457,10 @@
             "security:CVE-2026-146888:kev"
           ],
           "category": "security",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
+          "cvss": 90,
+          "cvss_source": "mitre",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H",
+          "cvss_version": "3.1",
           "key": "security:CVE-2026-146888",
           "priority": [
             1,
@@ -11628,10 +11488,10 @@
             "security:CVE-2026-146879:kev"
           ],
           "category": "security",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
+          "cvss": 65,
+          "cvss_source": "mitre",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+          "cvss_version": "3.1",
           "key": "security:CVE-2026-146879",
           "priority": [
             1,
@@ -11659,10 +11519,10 @@
             "security:CVE-2026-146868:kev"
           ],
           "category": "security",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
+          "cvss": 99,
+          "cvss_source": "mitre",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+          "cvss_version": "3.1",
           "key": "security:CVE-2026-146868",
           "priority": [
             1,
@@ -11679,7 +11539,7 @@
           "published_at": "2026-12-18T00:00:00+00:00",
           "source": "cisa_kev",
           "summary": "Mitel MiCollab and MiVoice Business Solution Virtual Instance (MiVB SVI) contain an unrestricted upload of file with dangerous type vulnerability in the MiCollab Client Service component that could allow an authenticated remote attacker to upload a specially crafted file due to insufficient validation of uploaded content.",
-          "summary_ja": "Mitel MiCollabおよびMiVoice Business Solution Virtual Instance（MiVB SVI）に危険なタイプのファイルの無制限のアップロードの脆弱性が含まれており、…",
+          "summary_ja": "Mitel MiCollabとMiVoice Business Solution Virtual Instance（MiVB SVI）のMiCollab Client Serviceに、危険な形式のファイルのアップロードを制限しない脆弱性がある。内容の検証が不十分なため、認証済みのリモート攻撃者が細工したファイルをアップロードするおそれがある。",
           "title": "Mitel MiCollab and MiVoice Unrestricted Upload of File with Dangerous Type Vulnerability",
           "title_ja": "",
           "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-146868"
@@ -11690,10 +11550,10 @@
             "security:CVE-2026-146859:kev"
           ],
           "category": "security",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
+          "cvss": 72,
+          "cvss_source": "mitre",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+          "cvss_version": "3.1",
           "key": "security:CVE-2026-146859",
           "priority": [
             1,
@@ -11710,7 +11570,7 @@
           "published_at": "2026-12-18T00:00:00+00:00",
           "source": "cisa_kev",
           "summary": "Mitel MiCollab contains an OS command injection vulnerability in the Audio, Web and Video Conferencing (AWV) component that could allow an authenticated remote attacker with administrative privileges to execute arbitrary commands within the context of the system due to improper handling of user-controlled input.",
-          "summary_ja": "",
+          "summary_ja": "Mitel MiCollabのAudio, Web and Video Conferencing（AWV）コンポーネントにOSコマンドインジェクションの脆弱性がある。ユーザー入力の処理に不備があり、管理者権限を持つ認証済みのリモート攻撃者がシステム権限で任意のコマンドを実行するおそれがある。",
           "title": "Mitel MiCollab OS Command Injection Vulnerability",
           "title_ja": "",
           "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-146859"
@@ -11721,10 +11581,10 @@
             "security:CVE-2026-146857:kev"
           ],
           "category": "security",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
+          "cvss": 72,
+          "cvss_source": "mitre",
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+          "cvss_version": "3.1",
           "key": "security:CVE-2026-146857",
           "priority": [
             1,
@@ -26995,12 +26855,14 @@
     "security:CVE-2026-146866",
     "security:CVE-2026-146868",
     "security:CVE-2026-146868:active",
+    "security:CVE-2026-146868:critical",
     "security:CVE-2026-146868:kev",
     "security:CVE-2026-146879",
     "security:CVE-2026-146879:active",
     "security:CVE-2026-146879:kev",
     "security:CVE-2026-146888",
     "security:CVE-2026-146888:active",
+    "security:CVE-2026-146888:critical",
     "security:CVE-2026-146888:kev",
     "security:CVE-2026-146956",
     "security:CVE-2026-146958",

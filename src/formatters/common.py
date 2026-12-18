@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import quote, urljoin, urlsplit
 
-from src.collectors.security import advisory, concise, credits, cvss_matches
+from src.collectors.security import advisory, carries_advisory, concise, credits, cvss_matches
 from src.models import Benchmark, Digest, Entry, Leaderboard
 
 CATEGORIES = (
@@ -150,7 +150,7 @@ def facts(entry: Entry) -> Vulnerability:
     """
     state = advisory(entry)
     identifier = clean_text(state.identifier or entry.title)
-    text, products = concise(clean_text(state.summary_ja or state.summary)), [
+    text, products = clean_text(state.summary_ja) or concise(clean_text(state.summary)), [
         clean_text(product) for product in state.products
     ]
     products = [product for product in products if product]
@@ -206,10 +206,6 @@ class Section:
     notes: tuple[Rich, ...] = ()
 
 
-TRANSLATION_NOTE = "概要の日本語訳はGemini APIによる機械翻訳です。"
-TITLE_TRANSLATION_NOTE = "タイトルの日本語訳はGemini APIによる機械翻訳です。"
-
-
 def _listed(entry: Entry, digest: Digest) -> Item:
     publisher = digest.source_names.get(entry.source, entry.source) if entry.category == "news" else ""
     title = entry.title_ja if entry.category == "releases" and entry.title_ja else entry.title
@@ -219,10 +215,14 @@ def _listed(entry: Entry, digest: Digest) -> Item:
 def _vulnerability(entry: Entry) -> Item:
     """A vulnerability as "CVE ID (CVSS score)：overview", with records in brackets after it."""
     item = facts(entry)
-    if not item.overview and not item.marks and not item.score:
+    overview = item.overview
+    if overview and not re.search(r"[ぁ-ヿ㐀-鿿]", overview):
+        product = clean_text(entry.products[0]) if entry.products else ""
+        overview = (f"{product}の脆弱性。" if product else "") + "詳細はリンク先をご確認ください。"
+    if not overview and not item.marks and not item.score and not entry.key.startswith("security:CVE-"):
         return Item((Piece(clean_text(entry.title), entry.url),))
-    rating = (Piece("（CVSS "), item.score, Piece("）")) if item.score else ()
-    line = (Piece(item.identifier, item.url), *rating, *((Piece(f"：{item.overview}"),) if item.overview else ()))
+    rating = (Piece("（CVSS "), item.score, Piece("）")) if item.score else (Piece("（CVSS 未取得）"),)
+    line = (Piece(item.identifier, item.url), *rating, *((Piece(f"：{overview}"),) if overview else ()))
     return Item(line, item.marks)
 
 
@@ -253,6 +253,8 @@ def _credit(entries: tuple[Entry, ...]) -> Rich:
         if position:
             pieces.append(Piece("・"))
         pieces.append(Piece(name, url))
+        if name == "GitHub Advisory Database" and any(e.summary_ja and carries_advisory(e) for e in entries):
+            notice += "・日本語訳"
         if notice and notice_url:
             pieces += [Piece("（"), Piece(notice, notice_url), Piece("）")]
         elif notice:
@@ -261,7 +263,7 @@ def _credit(entries: tuple[Entry, ...]) -> Rich:
 
 
 def _notes(category: str, entries: tuple[Entry, ...], benchmark: Benchmark | None = None) -> tuple[Rich, ...]:
-    """What closes a section: the credit its sources ask for, then what Gemini translated."""
+    """What closes a section: the credit its sources ask for, including modification notices."""
     if category == "benchmark":
         credit = (Piece("出典 "), Piece("Arena Team, Arena Leaderboard Dataset", ARENA_DATASET), Piece("（"),
                   Piece("CC BY 4.0", CC_BY), Piece(f"、{clean_text(ranking_note(benchmark))}）"))
@@ -271,14 +273,9 @@ def _notes(category: str, entries: tuple[Entry, ...], benchmark: Benchmark | Non
                 "1タスク費用は中央値（米ドル）、評価セッション数は評価対象となった利用セッションの数です。"
             ),))
         return (credit,)
-    notes = []
     if category == "security" and (credit := _credit(entries)):
-        notes.append(credit)
-    if category == "security" and any(entry.summary_ja for entry in entries):
-        notes.append((Piece(TRANSLATION_NOTE),))
-    if category == "releases" and any(entry.title_ja for entry in entries):
-        notes.append((Piece(TITLE_TRANSLATION_NOTE),))
-    return tuple(notes)
+        return (credit,)
+    return ()
 
 
 def sections(digest: Digest) -> tuple[Section, ...]:

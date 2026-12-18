@@ -194,6 +194,8 @@ def credits(entries) -> tuple[Credit, ...]:
     """
     used = {entry.source for entry in entries}
     used |= {"github_advisory" for entry in entries if carries_advisory(entry)}
+    if any(in_kev(entry) and entry.cvss_vector for entry in entries):
+        used.add("cve_list_v5")
     used |= {"cvss" for entry in entries if entry.cvss or entry.cvss_vector}
     return tuple(
         Credit(name, url, *notice) for key, name, url, notice in DATABASES if key in used
@@ -333,8 +335,9 @@ def _entry(
     cvss_version: str = "",
     cvss_source: str = "",
     cvss_vector: str = "",
+    already_selected: bool = False,
 ) -> Entry | None:
-    if not (score >= 70 or watched or impact or active or kev):
+    if not (already_selected or score >= 70 or watched or impact or active or kev):
         return None
     key = f"security:{identifier}"
     events = [
@@ -463,7 +466,8 @@ def _record_url(identifier: str) -> str:
 
 
 def _cve_entry(
-    source: Source, record: dict, identifier: str, fetched_at: str, watched: set[str]
+    source: Source, record: dict, identifier: str, fetched_at: str, watched: set[str],
+    *, already_selected: bool = False,
 ) -> Entry | None:
     meta = record["cveMetadata"]
     if _identifier(meta.get("cveId"), CVE_ID) != identifier:
@@ -513,11 +517,34 @@ def _cve_entry(
     return _entry(
         source, identifier, identifier, _cve_url(identifier),
         _parse_time(meta.get("dateUpdated") or meta.get("datePublished") or fetched_at),
-        source_preference=1, score=score, active=active, watched=_is_watched(affected, watched),
+        source_preference=1, already_selected=already_selected, score=score, active=active, watched=_is_watched(affected, watched),
         impact=bool(IMPACT.search(cna.get("title") or "")),
         summary=_overview(*japanese, cna.get("title"), *others),
         products=_products(products), cvss_version=version, cvss_source=publisher, cvss_vector=vector,
     )
+
+
+def fill_scores(entries: tuple[Entry, ...], client: HttpClient, source: Source) -> tuple[Entry, ...]:
+    """Resolve only selected CVEs, independently of the incremental CVE backlog."""
+    def fill(entry: Entry) -> Entry:
+        if entry.category != "security" or cvss_matches(entry.cvss, entry.cvss_vector):
+            return entry
+        identifier = advisory(entry).identifier
+        if not identifier:
+            return entry
+        try:
+            record = client.get(_record_url(identifier)).json()
+            detail = _cve_entry(source, record, identifier, entry.published_at.isoformat(), set(),
+                                already_selected=True)
+        except (HttpError, OSError, KeyError, TypeError, ValueError):
+            return entry
+        if not detail or not cvss_matches(detail.cvss, detail.cvss_vector):
+            return entry
+        return replace(entry, cvss=detail.cvss, cvss_vector=detail.cvss_vector,
+                       cvss_version=detail.cvss_version, cvss_source=detail.cvss_source)
+
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        return tuple(workers.map(fill, entries))
 
 
 def _vector(value: object) -> str:

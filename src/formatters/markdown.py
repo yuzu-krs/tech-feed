@@ -120,15 +120,17 @@ def render_chunks(digest: Digest) -> list[str]:
     chunks, message = [], title
     for section in sections(digest):
         header = f"**{_escape(section.heading, 300)}**"
-        limit = MAX_MESSAGE_LENGTH - message_length(f"{header}\n")
+        limit = MAX_MESSAGE_LENGTH - message_length(f"{header}\n") - 2
         if message == title:
             limit -= message_length(f"{title}\n\n")
         for index, block in enumerate(_blocks(section, limit)):
             text = block if index else f"{header}\n{block}"
-            separator = "\n" if index and section.category not in {"security", "benchmark"} else "\n\n"
+            separator = "\n" if index and section.category != "benchmark" else "\n\n"
             if message_length(message + separator + text) > MAX_MESSAGE_LENGTH:
                 chunks.append(message)
-                message = text.lstrip("\n")
+                # Discord trims leading whitespace. Preserve a blank line across messages.
+                gap = "\u200b\n" if separator == "\n\n" or text.startswith("\n") else ""
+                message = gap + text.lstrip("\n")
             else:
                 message += separator + text
     if message != title:

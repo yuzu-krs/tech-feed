@@ -12,7 +12,7 @@
 | 🔐 Security News | CISA KEV、CVE List V5、GitHub Advisory（概要、CVSSスコア（ベクトルへのリンク）、CISA KEV登録） | 10 |
 | 🚀 Release News | GitHub Changelog（英語のタイトルは日本語訳つき） | 8 |
 
-通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは媒体ごとに小見出しを付け、タイトルは原文のままです。タグやRSSの分類で集めた候補はタイトルで関連性を判定し、具体的な業務活用、開発支援、テスト・品質保証、AIの新機能や研究成果を優先します。一般的な入門や個人の学習記録は優先度を下げます。関連する候補のある媒体からまず1件ずつ選び、残りは優先度が同じ媒体を順に回って最大20件まで選びます。関連する候補が少ない日は、その件数で配信します。表示順はZenn、Qiita、GIGAZINEで、媒体内は新着順です。AI Benchmark DailyはAgent総合上位15位とText-to-Image総合上位5位を毎日取得し、それぞれを「1. モデル名」の形で順位番号つきに掲載し、Agentには公式IPS評価値、タスク単価の中央値（USD）、評価セッション数も添え、データ公開日と出典を添えます。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID（CVSS スコア）：概要」の1項目で示します。概要は情報源自身の説明で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。情報源が日本語で書いた概要はそのまま掲載し、英語の概要はGemini APIで日本語に翻訳して掲載します（最大160文字）。翻訳できなかった項目は英語の原文を表示します。採用したCVSSのスコアをCVE番号の直後に表示し、スコアから対応するベクトル文字列を設定した計算ページへリンクします。同じ行の括弧内にCISA KEVへの登録やGitHub Advisoryのレコードへのリンクを添えます。CVSSの選定は、最も新しいバージョンの中で最高の基本値を採用します。情報源が提供していない項目は表示しません。Release NewsはGitHub Changelogのタイトルを掲載し、英語のタイトルはGemini APIで日本語に翻訳して表示します。翻訳できなかった項目は英語のタイトルのままです。 [情報源の利用条件](SOURCES.md) [CVSSの採用ルール](SOURCES.md#cvssの採用ルール)
+通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは媒体ごとに小見出しを付け、タイトルは原文のままです。タグやRSSの分類で集めた候補はタイトルで関連性を判定し、具体的な業務活用、開発支援、テスト・品質保証、AIの新機能や研究成果を優先します。一般的な入門や個人の学習記録は優先度を下げます。各媒体から関連性の高い順に1件ずつ交互に選びます。各媒体は最大7件、全体は最大20件です。関連する候補が少ない日は、その件数で配信します。表示順はZenn、Qiita、GIGAZINEで、媒体内は新着順です。AI Benchmark DailyはAgent総合上位15位とText-to-Image総合上位5位を毎日取得し、それぞれを「1. モデル名」の形で順位番号つきに掲載し、Agentには公式IPS評価値、タスク単価の中央値（USD）、評価セッション数も添え、データ公開日と出典を添えます。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID（CVSS スコア）：概要」の1項目で示します。概要は情報源自身の説明で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。情報源が日本語で書いた概要はそのまま掲載し、英語の概要はGemini APIで日本語に翻訳して掲載します。翻訳できなかった項目は製品名と詳細リンクへの案内を表示します。掲載分でCVSSが欠けている場合はCVE公式レコードを個別に照会し、検証できなければ「CVSS 未取得」と表示します。採用したCVSSのスコアをCVE番号の直後に表示し、スコアから対応するベクトル文字列を設定した計算ページへリンクします。同じ行の括弧内にCISA KEVへの登録やGitHub Advisoryのレコードへのリンクを添えます。CVSSの選定は、最も新しいバージョンの中で最高の基本値を採用します。情報源が提供していない項目は表示しません。Release NewsはGitHub Changelogのタイトルを掲載し、英語のタイトルはGemini APIで日本語に翻訳して表示します。翻訳できなかった項目は英語のタイトルのままです。 [情報源の利用条件](SOURCES.md) [CVSSの採用ルール](SOURCES.md#cvssの採用ルール)
 
 RSSと公開ページには最新の日次号だけを掲載し、毎日の配信で前の内容を上書きします。RSSの購読URLは変わらず、各日次号のGUIDは配信日ごとに異なるので、購読者は同じ日次号を2度受け取りません。ブラウザで [公開ページ](https://yuzu-krs.github.io/tech-feed/) を開くと、購読用URL（コピーボタンつき）と最新の日次号が表示されます。過去号の一覧や日付の移動はありません。外部ライブラリやCDNは使わず、JavaScriptはコピーボタンだけです。ページはRSSと同じ日次号から生成する静的なHTMLです。
 
@@ -41,14 +41,14 @@ RSS・公開ページ・Discordに表示する内容・項目・掲載順序は�
 
 ## 日本語訳（Security News・Release News）
 
-Security Newsに掲載する脆弱性のうち、英語で書かれた概要（最大10件）をGemini APIで日本語に翻訳します。翻訳した日次号には「概要の日本語訳はGemini APIによる機械翻訳です。」と表示します。Release Newsに掲載するGitHub Changelogの英語のタイトル（最大8件）も同じAPIで翻訳し、欄末に「タイトルの日本語訳はGemini APIによる機械翻訳です。」と表示します。
+Security Newsに掲載する脆弱性のうち、英語で書かれた概要（最大10件）をGemini APIで日本語に翻訳します。Release Newsに掲載するGitHub Changelogの英語のタイトル（最大8件）も同じAPIで翻訳します。
 
 1. [Google AI Studio](https://aistudio.google.com/) でAPIキーを作ります。請求アカウントを紐付けたプロジェクトのキーは、Googleの規約では有料のサービスとして扱われます。
 2. **Settings → Secrets and variables → Actions** に **GEMINI_API_KEY** として登録します。APIキーの値はリポジトリのファイル、Actionsのログ、RSSに出力しません。ワークフローは環境変数から読み、リクエストヘッダーでだけGeminiに送ります。
 3. モデルは [config/settings.yml](config/settings.yml) の `translation.models` に、無料枠で使えるモデルを先頭から順に指定します。先頭のモデルが応答しなければ次のモデルで翻訳します。
 
 - **翻訳するもの** — その日の日次号に掲載するSecurity Newsの英語の概要と、Release Newsの英語のタイトルだけで、カテゴリごとにまとめて1リクエストです。Release Newsは、英語のまま返ったタイトルがあるときはそのタイトルだけを最大5回まで聞き直します（聞き直すたびに生成の自由度を上げます）。情報源が日本語で書いた概要は翻訳しません。Geminiに送るのは公開されている脆弱性の説明とGitHub Changelogの見出しだけで、個人情報や社内情報は含みません。
-- **失敗した場合** — APIキーの未登録、APIエラー、読めない形式の応答、原文の製品名・バージョン・CVE番号などを保持していない応答では、その項目は英語の原文のまま表示し、ほかのカテゴリは通常どおり配信します。タイトルが翻訳されなかったRelease Newsの項目は英語のタイトルのままです。1文が長く日本語訳が160文字に収まらないSecurity Newsの項目も英語のままです。
+- **失敗した場合** — APIキーの未登録、APIエラー、読めない形式の応答、原文の製品名・バージョン・CVE番号などを保持していない応答では、Security Newsは詳細リンクへの案内を表示し、ほかのカテゴリは通常どおり配信します。タイトルが翻訳されなかったRelease Newsの項目は英語のタイトルのままです。長い英文の訳は原文の長さまで最大320文字を許容します。
 - **RSS・公開ページ・Discord** — 同じ翻訳を表示し、CVE番号から公式レコードへの、タイトルからChangelog記事へのリンクは変わりません。
 
 Release NewsはGitHub Changelogだけで、公開リポジトリのGitHub Releasesは監視しません。監視を再開するには [config/sources.yml](config/sources.yml) の `github_releases.enabled` を `true` にします（監視先は [config/watchlist.yml](config/watchlist.yml) の `github_repositories` です）。GitHub Releasesのタイトルは翻訳しません。
@@ -98,7 +98,7 @@ Gemini APIへの接続もドライランで確認できます。当日の日次�
 
 - **一部の欄が空** — Actionsの `source_failed` と `source_incomplete` を確認します。他の情報源は処理を続けます。
 - **前日の日次号が表示されたままである** — 当日の日次号がまだできていないときは、前回の公開内容がそのまま残ります。Actionsのログに `no_daily_issue`（掲載する項目がなかった）と `publication_kept` が出ています。日次号はできているのに古い場合は **Pagesが更新されない** を確認します。
-- **Security Newsの概要やRelease Newsのタイトルが英語のまま** — Actionsのログを確認します。`translation_skipped`（`no_key` はシークレット未登録）は何も送っていません。`translation_unanswered` はモデルが応答しなかったことで、`HTTP 503` は無料枠の混雑、`HTTP 400` はキーやモデル名の誤り、`HTTP 429` は無料枠の上限です。`translation_rejected` は応答が原文の製品名・バージョン・CVE番号などを保持していなかったことです。Release Newsでは、英語のまま返ったタイトルの `translation_rejected`（`not_japanese`）のあとに、聞き直した結果が続きます。`translation_ok` と `translation_failed` の `category`（`security` か `releases`）は、どちらの翻訳かを示します。翻訳できなかった項目は英語の原文で配信され、他のカテゴリへの影響はありません。手動実行の **dry_run** で翻訳結果を確認できます。
+- **Security Newsの概要やRelease Newsのタイトルが翻訳されない** — Actionsのログを確認します。`translation_skipped`（`no_key` はシークレット未登録）は何も送っていません。`translation_unanswered` はモデルが応答しなかったことで、`HTTP 503` は無料枠の混雑、`HTTP 400` はキーやモデル名の誤り、`HTTP 429` は無料枠の上限です。`translation_rejected` は応答が原文の製品名・バージョン・CVE番号などを保持していなかったことです。Release Newsでは、英語のまま返ったタイトルの `translation_rejected`（`not_japanese`）のあとに、聞き直した結果が続きます。`translation_ok` と `translation_failed` の `category`（`security` か `releases`）は、どちらの翻訳かを示します。翻訳できない場合も他のカテゴリへの影響はありません。手動実行の **dry_run** で翻訳結果を確認できます。
 - **Pagesが更新されない** — Pagesの公開元、**pages** ジョブ、既定ブランチへの生成ファイルの保存を確認します。手動実行で確定済みのRSSの公開を再試行できます。
 - **ページが更新されない・真っ白** — `feed.xml` と `index.html` の両方がPagesで公開されているか確認します。ページ自身は外部スクリプトを読み込みません。ブラウザの開発者ツールにContent Security Policyのエラーが出る場合、ページの外から読み込まれるものがブロックされています。
 - **Teamsへの投稿が遅い** — RSSコネクタのポーリング間隔、Feed URL、PublishDate、フロー履歴を確認します。

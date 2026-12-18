@@ -4,7 +4,6 @@ import re
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
-from itertools import zip_longest
 from unicodedata import normalize
 from urllib.parse import urlsplit
 
@@ -242,23 +241,16 @@ def _relevance(title: str) -> int:
 
 
 def allocate(entries: Sequence[Entry], limit: int, publishers: Mapping[str, str]) -> list[Entry]:
-    """Give each medium one relevant article, then rotate media within each relevance level."""
-    by_relevance: dict[int, dict[str, list[Entry]]] = defaultdict(lambda: defaultdict(list))
-    for entry in entries:
-        if relevance := _relevance(entry.title):
-            by_relevance[relevance][publishers.get(entry.source, entry.source)].append(entry)
-    balanced = [
-        entry
-        for relevance in sorted(by_relevance, reverse=True)
-        for batch in zip_longest(*by_relevance[relevance].values())
-        for entry in batch
-        if entry is not None
-    ]
-    first_by_publisher: dict[str, Entry] = {}
-    for entry in balanced:
-        first_by_publisher.setdefault(publishers.get(entry.source, entry.source), entry)
-    first = {entry.key for entry in first_by_publisher.values()}
-    ordered = [*first_by_publisher.values(), *(entry for entry in balanced if entry.key not in first)]
+    """Rank within each publisher, then take one per round with a seven-article cap."""
+    counts: dict[str, int] = defaultdict(int)
+    rounds: dict[int, list[Entry]] = defaultdict(list)
+    relevant = [(level, entry) for entry in entries if (level := _relevance(entry.title))]
+    for _, entry in sorted(relevant, key=lambda pair: pair[0], reverse=True):
+        publisher = publishers.get(entry.source, entry.source)
+        if counts[publisher] < 7:
+            rounds[counts[publisher]].append(entry)
+            counts[publisher] += 1
+    ordered = [entry for batch in rounds.values() for entry in batch]
     kept = {entry.key for entry in ordered[:limit]}
     return [entry for entry in entries if entry.key in kept]
 
