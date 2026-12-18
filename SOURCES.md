@@ -2,7 +2,7 @@
 
 確認日 **2026年12月6日（日本時間）**。各情報源の公式ページ、ライセンスファイル、利用規約の原文を読み、転載・加工・再配布・出典表記に関する条件を確認しました。原文を読めなかった条件や、条文として確認できない事項は [未確認事項](#未確認事項) に挙げており、許可されているものとして扱いません。翻訳に使うGemini APIの行だけは **2026年12月7日** に追加で確認しました。
 
-tech-feedは元ページへ誘導する広告なしの日次リンク集です。記事の本文、画像、要約は公開データや配信履歴に保存しません。Security Newsでは、CVE番号と公式リンク、概要、CISA KEVへの登録の有無、GitHub Advisoryのレコードへのリンクを「スコア CVE ID：概要（…）」の1行で掲載します。CVSSは採用したスコアを先頭に表示し、対応する完全なベクトル文字列を含む計算ページへのリンクを付けます。概要は情報源の説明の冒頭（最大160文字）で、情報源が日本語で書いたものはそのまま掲載し、英語のものはGemini APIで日本語に翻訳したものを掲載して配信履歴に保存します。情報源が提供していない項目は表示しません。Release NewsではGitHub Changelogのタイトルと直接リンクだけを掲載し、英語のタイトルの日本語訳を配信履歴に保存します。
+tech-feedは元ページへ誘導する広告なしの日次リンク集です。記事の本文、画像、要約は公開データや配信履歴に保存しません。Security Newsでは、CVE番号と公式リンク、概要、CISA KEVへの登録の有無、GitHub Advisoryのレコードへのリンクを「CVE ID（CVSS スコア）：概要（…）」の1行で掲載します。CVSSは採用したスコアをCVE番号の直後に表示し、対応する完全なベクトル文字列を含む計算ページへのリンクを付けます。概要は情報源の説明の冒頭（最大160文字）で、情報源が日本語で書いたものはそのまま掲載し、英語のものはGemini APIで日本語に翻訳したものを掲載して配信履歴に保存します。情報源が提供していない項目は表示しません。Release NewsではGitHub Changelogのタイトルと直接リンクだけを掲載し、英語のタイトルの日本語訳を配信履歴に保存します。
 
 ## AI News
 
@@ -31,7 +31,7 @@ tech-feedは元ページへ誘導する広告なしの日次リンク集です�
 
 | 情報源 | 利用条件 | tech-feedの利用 |
 | --- | --- | --- |
-| Arena Leaderboard Dataset | データセットカードは `license: cc-by-4.0` と示します。CC BY 4.0は、作成者のクレジット、ライセンス表示へのリンク、加工した旨の表示を条件に再配布と商用利用を認めます。カードに取得頻度や商用利用の追加条件はありません。 [公式データセット](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) [公式データセット案内](https://arena.ai/blog/arena-leaderboard-dataset) [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 公式データセットの `text`、`webdev`、`text_to_image` の各 `latest`、`overall` を公開Dataset Viewer APIで毎日取得します。「Arena Team, Arena Leaderboard Dataset」「CC BY 4.0」「Text・WebDev・Text-to-Imageの総合1〜5位を抜粋」と各ランキングのデータ公開日を表示します。 [Dataset Viewer API](https://huggingface.co/docs/dataset-viewer/filter) [公式ランキング](https://arena.ai/leaderboard/code/webdev) |
+| Arena Leaderboard Dataset | データセットカードは `license: cc-by-4.0` と示します。CC BY 4.0は、作成者のクレジット、ライセンス表示へのリンク、加工した旨の表示を条件に再配布と商用利用を認めます。カードに取得頻度や商用利用の追加条件はありません。 [公式データセット](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) [公式データセット案内](https://arena.ai/blog/arena-leaderboard-dataset) [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 公式データセットの `text` の `coding` と `text_to_image` の `overall` の各 `latest` を公開Dataset Viewer APIで毎日取得します。「Arena Team, Arena Leaderboard Dataset」「CC BY 4.0」「Coding上位10位・Text-to-Image総合上位5位を抜粋」と各ランキングのデータ公開日を表示します。 [Dataset Viewer API](https://huggingface.co/docs/dataset-viewer/filter) [公式ランキング](https://arena.ai/leaderboard/chat/text/coding) |
 
 ## Security News と Release News
 
@@ -47,7 +47,7 @@ tech-feedは元ページへ誘導する広告なしの日次リンク集です�
 
 ### CVSSの採用ルール
 
-複数の評価がある場合は、最も新しいバージョンの中で最も高い基本値を採用します。公開データにスコアと対応するベクトル文字列がそろっている評価は、CVE番号の前にスコア（例：9.8）を表示し、そのスコアから完全なベクトル文字列を含む計算ページにリンクします。ベクトルの基本指標から計算した値と公表の基本値が一致する組を表示します。同じバージョンと基本値の候補が複数あるときは、ベクトル文字列のある評価を優先します。 [FIRST CVSS仕様書](https://www.first.org/cvss/v4.0/specification-document)
+複数の評価がある場合は、最も新しいバージョンの中で最も高い基本値を採用します。公開データにスコアと対応するベクトル文字列がそろっている評価は、CVE番号の直後にスコア（例：9.8）を表示し、そのスコアから完全なベクトル文字列を含む計算ページにリンクします。ベクトルの基本指標から計算した値と公表の基本値が一致する組を表示します。同じバージョンと基本値の候補が複数あるときは、ベクトル文字列のある評価を優先します。 [FIRST CVSS仕様書](https://www.first.org/cvss/v4.0/specification-document)
 
 ## 未確認事項
 

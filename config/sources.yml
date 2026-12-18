@@ -178,7 +178,7 @@ sources:
     category: benchmark
     kind: arena
     url: https://datasets-server.huggingface.co/filter
-    options: {configs: [text, webdev, text_to_image], split: latest, top_n: 5}
+    options: {configs: [coding, text_to_image], split: latest}
   - id: cisa_kev
     name: CISA
     category: security

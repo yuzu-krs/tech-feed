@@ -15,6 +15,7 @@ CATEGORIES = (
 ARENA_LEADERBOARD = "https://arena.ai/leaderboard"
 # Where Arena publishes each overall ranking, and how the digest names it.
 ARENA_RANKINGS = {
+    "coding": ("Coding", "https://arena.ai/leaderboard/chat/text/coding"),
     "text": ("Text", "https://arena.ai/leaderboard/chat/text"),
     "webdev": ("WebDev", "https://arena.ai/leaderboard/code/webdev"),
     "text_to_image": ("Text-to-Image", "https://arena.ai/leaderboard/image/text-to-image"),
@@ -64,7 +65,8 @@ def ranking_url(category: str) -> str:
 
 
 def ranking_title(board: Leaderboard) -> str:
-    return f"{ranking_name(board.category)}総合ランキング（{board.published_on:%Y/%m/%d}）"
+    label = "ランキング" if board.category == "coding" else "総合ランキング"
+    return f"{ranking_name(board.category)}{label}（{board.published_on:%Y/%m/%d}）"
 
 
 def ranking_note(benchmark) -> str:
@@ -73,7 +75,7 @@ def ranking_note(benchmark) -> str:
     names = "・".join(ranking_name(board.category) for board in boards)
     counts = {len(board.rows) for board in boards}
     if len(counts) != 1:
-        return f"{names}の総合上位を抜粋"
+        return "・".join(f"{ranking_name(board.category)}上位{len(board.rows)}位" for board in boards) + "を抜粋"
     ranks = f"総合1〜{counts.pop()}位を抜粋"
     return names + ranks if len(boards) == 1 else f"{names}の{ranks}"
 
@@ -214,12 +216,12 @@ def _listed(entry: Entry, digest: Digest) -> Item:
 
 
 def _vulnerability(entry: Entry) -> Item:
-    """A vulnerability as "score CVE ID：overview", with records in brackets after it."""
+    """A vulnerability as "CVE ID (CVSS score)：overview", with records in brackets after it."""
     item = facts(entry)
     if not item.overview and not item.marks and not item.score:
         return Item((Piece(clean_text(entry.title), entry.url),))
-    prefix = (item.score, Piece(" ")) if item.score else ()
-    line = (*prefix, Piece(item.identifier, item.url), *((Piece(f"：{item.overview}"),) if item.overview else ()))
+    rating = (Piece("（CVSS "), item.score, Piece("）")) if item.score else ()
+    line = (Piece(item.identifier, item.url), *rating, *((Piece(f"：{item.overview}"),) if item.overview else ()))
     return Item(line, item.marks)
 
 

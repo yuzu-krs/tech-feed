@@ -128,7 +128,7 @@ def test_discord_names_the_day_once_and_fills_each_message_before_the_next_one_s
             assert f"{rank}\\. Model {name} {rank}" in benchmark
     assert "CC BY 4.0" in benchmark
     assert joined.count("https://qiita.com/") == 10 and joined.count("CVERecord?id=") == 20
-    assert joined.count("・[9.8](https://www.first.org/cvss/calculator/3.1#") == 20
+    assert joined.count("（CVSS [9.8](https://www.first.org/cvss/calculator/3.1#") == 20
     assert "Example CNA" not in joined
 
 

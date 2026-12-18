@@ -9542,7 +9542,7 @@
       "benchmark": {
         "leaderboards": [
           {
-            "category": "text",
+            "category": "coding",
             "published_on": "2026-12-15",
             "rows": [
               {
@@ -9554,42 +9554,36 @@
                 "rank": 2
               },
               {
-                "name": "Gemini 4 Argon (High)",
+                "name": "Gemini 4 Neon (xHigh)",
                 "rank": 3
               },
               {
-                "name": "Gemini 4 Neon (xHigh)",
+                "name": "Gemini 4 Argon (High)",
                 "rank": 4
               },
               {
                 "name": "Claude Opus 5.5 (High)",
                 "rank": 5
-              }
-            ]
-          },
-          {
-            "category": "webdev",
-            "published_on": "2026-12-15",
-            "rows": [
-              {
-                "name": "GPT-6.3 Astra (Max)",
-                "rank": 1
               },
               {
-                "name": "Claude Opus 5.5 (Max)",
-                "rank": 2
+                "name": "Claude Opus 4.6",
+                "rank": 6
               },
               {
-                "name": "Claude Fable 5.2 (xHigh)",
-                "rank": 3
+                "name": "MiMo-V2.6-Pro",
+                "rank": 7
               },
               {
-                "name": "GPT-6.2 Astra (Max)",
-                "rank": 4
+                "name": "Claude Opus 5 (Max)",
+                "rank": 8
               },
               {
-                "name": "Claude Sonnet 5.5 (xHigh)",
-                "rank": 5
+                "name": "Claude Opus 5 (High)",
+                "rank": 9
+              },
+              {
+                "name": "Claude Opus 4.6 (High)",
+                "rank": 10
               }
             ]
           },

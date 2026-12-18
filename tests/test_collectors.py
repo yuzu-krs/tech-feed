@@ -202,6 +202,21 @@ def test_arena_collects_the_top_five_of_each_overall_ranking():
     )
 
 
+def test_coding_top_ten_and_image_top_five():
+    source = Source("arena", "LM Arena", "benchmark", "arena", "https://example.com/filter")
+    coding = _arena_payload(count=10)
+    for item in coding["rows"]:
+        item["row"]["category"] = "coding"
+    client = Rankings({"text": coding, "text_to_image": _arena_payload()})
+    result = benchmark.collect(source, client, NOW)
+    assert [(board.category, len(board.rows)) for board in result.leaderboards] == [
+        ("coding", 10), ("text_to_image", 5)
+    ]
+    queries = [params for _, params in client.calls]
+    assert "'coding'" in queries[0]["where"] and queries[0]["length"] == 10
+    assert "'overall'" in queries[1]["where"] and queries[1]["length"] == 5
+
+
 def test_one_incomplete_ranking_omits_the_whole_section():
     source = Source("arena", "LM Arena", "benchmark", "arena", "https://example.com/filter")
     broken = _arena_payload()

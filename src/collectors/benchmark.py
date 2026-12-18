@@ -1,11 +1,11 @@
-"""Collect Arena's published overall rankings from its public dataset."""
+"""Collect Arena's published rankings from its public dataset."""
 
 from datetime import date, datetime
 
 from src.http import HttpClient
 from src.models import Benchmark, Leaderboard, RankedModel, Source
 
-RANKINGS = ("text", "webdev", "text_to_image")
+RANKINGS = ("coding", "text_to_image")
 
 
 def collect(source: Source, client: HttpClient, now: datetime) -> Benchmark:
@@ -15,12 +15,13 @@ def collect(source: Source, client: HttpClient, now: datetime) -> Benchmark:
 
 
 def _ranking(source: Source, client: HttpClient, config: str) -> Leaderboard:
-    top_n = int(source.options.get("top_n", 5))
+    top_n = int(source.options.get("top_n", 10 if config == "coding" else 5))
+    dataset_config, category = ("text", "coding") if config == "coding" else (config, "overall")
     query = {
         "dataset": "lmarena-ai/leaderboard-dataset",
-        "config": config,
+        "config": dataset_config,
         "split": source.options.get("split", "latest"),
-        "where": f'''"category"='overall' AND "rank">=1 AND "rank"<={top_n}''',
+        "where": f'''"category"='{category}' AND "rank">=1 AND "rank"<={top_n}''',
         "orderby": '"rank"',
         "length": top_n,
         "offset": 0,
@@ -39,7 +40,7 @@ def _ranking(source: Source, client: HttpClient, config: str) -> Leaderboard:
     dates = set()
     for item in page["rows"]:
         record = item.get("row") if isinstance(item, dict) else None
-        if not isinstance(record, dict) or record.get("category") != "overall":
+        if not isinstance(record, dict) or record.get("category") != category:
             raise ValueError("invalid Arena overall ranking row")
         rank = record.get("rank")
         name = record.get("model_name")

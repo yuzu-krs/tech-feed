@@ -163,7 +163,7 @@ li + li { border-top: 1px solid var(--line); }
 .vulns li, .empty { padding: 1.1rem 1.25rem; }
 .vuln-head { margin: 0; line-height: 1.85; }
 .vuln-name a { font-weight: 700; }
-.vuln-name a[href*="/cvss/"] { display: inline-block; padding: 0 0.5rem; margin-right: 0.35rem; background: var(--security-soft); color: var(--security); border-radius: 0.35rem; text-decoration: none; font-variant-numeric: tabular-nums; }
+.vuln-name a[href*="/cvss/"] { display: inline-block; padding: 0 0.5rem; margin: 0 0.15rem; background: var(--security-soft); color: var(--security); border-radius: 0.35rem; text-decoration: none; font-variant-numeric: tabular-nums; }
 .badge.kev { font-weight: 700; color: var(--security); }
 .credit { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
 .footer { padding: 1rem 0 2rem; border-top: 1px solid var(--line); }
@@ -261,7 +261,7 @@ def _section(section: Section, day: str) -> str:
     elif section.category == "news":
         body = _news(section)
     elif section.category == "security":
-        # One entry per vulnerability: "score CVE ID：overview（records）", a KEV registration shown as a pill.
+        # One entry per vulnerability: "CVE ID (CVSS score)：overview（records）", a KEV registration shown as a pill.
         body = '<ul class="vulns">' + "".join(_vulnerability(item) for item in section.items) + "</ul>"
     else:
         body = '<ul class="links">' + "".join(
