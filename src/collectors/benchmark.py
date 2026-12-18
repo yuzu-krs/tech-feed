@@ -1,6 +1,7 @@
 """Collect Arena's published rankings from its public dataset."""
 
 from datetime import date, datetime
+from math import isfinite
 
 from src.http import HttpClient
 from src.models import Benchmark, Leaderboard, RankedModel, Source
@@ -57,7 +58,15 @@ def _ranking(source: Source, client: HttpClient, config: str) -> Leaderboard:
         ):
             raise ValueError("invalid Arena model, date or rank")
         dates.add(date.fromisoformat(published))
-        rows[int(rank)] = RankedModel(rank=int(rank), name=name)
+        rating, votes = record.get("rating"), record.get("vote_count")
+        if type(rating) not in (int, float) or not isfinite(rating):
+            rating = None
+        if type(votes) not in (int, float) or not isfinite(votes) or votes < 0 or votes != int(votes):
+            votes = None
+        rows[int(rank)] = RankedModel(
+            rank=int(rank), name=name, rating=rating,
+            vote_count=int(votes) if votes is not None else None,
+        )
     if len(dates) != 1 or len(rows) != top_n:
         raise ValueError("Arena ranks do not form a single complete snapshot")
     return Leaderboard(

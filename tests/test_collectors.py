@@ -206,13 +206,15 @@ def test_coding_top_ten_and_image_top_five():
     source = Source("arena", "LM Arena", "benchmark", "arena", "https://example.com/filter")
     coding = _arena_payload(count=10)
     for item in coding["rows"]:
-        item["row"]["category"] = "coding"
+        item["row"].update(category="coding", rating=1568.147, vote_count=313.0)
     client = Rankings({"text": coding, "text_to_image": _arena_payload()})
     result = benchmark.collect(source, client, NOW)
     assert [(board.category, len(board.rows)) for board in result.leaderboards] == [
         ("coding", 10), ("text_to_image", 5)
     ]
     queries = [params for _, params in client.calls]
+    assert result.leaderboards[0].rows[0].rating == 1568.147
+    assert result.leaderboards[0].rows[0].vote_count == 313
     assert "'coding'" in queries[0]["where"] and queries[0]["length"] == 10
     assert "'overall'" in queries[1]["where"] and queries[1]["length"] == 5
 

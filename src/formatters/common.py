@@ -226,10 +226,16 @@ def _vulnerability(entry: Entry) -> Item:
 
 
 def _ranking(board: Leaderboard) -> Item:
-    rows = tuple(
-        (f"{model.rank}.", clean_text(model.name)) for model in sorted(board.rows, key=lambda model: model.rank)
-    )
-    return Item((Piece(ranking_title(board), ranking_url(board.category)),), rows=rows)
+    rows = []
+    for model in sorted(board.rows, key=lambda model: model.rank):
+        parts = [clean_text(model.name)]
+        if board.category == "coding":
+            if model.rating is not None:
+                parts.append(f"{model.rating:.0f}点")
+            if model.vote_count is not None:
+                parts.append(f"{model.vote_count:,}票")
+        rows.append((f"{model.rank}.", "｜".join(parts)))
+    return Item((Piece(ranking_title(board), ranking_url(board.category)),), rows=tuple(rows))
 
 
 def _credit(entries: tuple[Entry, ...]) -> Rich:

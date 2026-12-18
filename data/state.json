@@ -9547,43 +9547,63 @@
             "rows": [
               {
                 "name": "GPT-6.3 Astra (Max)",
-                "rank": 1
+                "rank": 1,
+                "rating": 1568.1478213761934,
+                "vote_count": 313
               },
               {
                 "name": "Gemini 4 Carbon (High)",
-                "rank": 2
+                "rank": 2,
+                "rating": 1548.783219403815,
+                "vote_count": 2356
               },
               {
                 "name": "Gemini 4 Neon (xHigh)",
-                "rank": 3
+                "rank": 3,
+                "rating": 1548.3789404502693,
+                "vote_count": 2795
               },
               {
                 "name": "Gemini 4 Argon (High)",
-                "rank": 4
+                "rank": 4,
+                "rating": 1544.244044734103,
+                "vote_count": 9462
               },
               {
                 "name": "Claude Opus 5.5 (High)",
-                "rank": 5
+                "rank": 5,
+                "rating": 1538.5447345349144,
+                "vote_count": 5037
               },
               {
                 "name": "Claude Opus 4.6",
-                "rank": 6
+                "rank": 6,
+                "rating": 1533.8184585173237,
+                "vote_count": 24360
               },
               {
                 "name": "MiMo-V2.6-Pro",
-                "rank": 7
+                "rank": 7,
+                "rating": 1533.6169314280241,
+                "vote_count": 1075
               },
               {
                 "name": "Claude Opus 5 (Max)",
-                "rank": 8
+                "rank": 8,
+                "rating": 1531.4749699127833,
+                "vote_count": 8740
               },
               {
                 "name": "Claude Opus 5 (High)",
-                "rank": 9
+                "rank": 9,
+                "rating": 1530.7649777608667,
+                "vote_count": 18530
               },
               {
                 "name": "Claude Opus 4.6 (High)",
-                "rank": 10
+                "rank": 10,
+                "rating": 1530.7488414212899,
+                "vote_count": 21575
               }
             ]
           },
@@ -9593,23 +9613,33 @@
             "rows": [
               {
                 "name": "GPT-Image-2.5 Sunburst",
-                "rank": 1
+                "rank": 1,
+                "rating": 1428.4616976296531,
+                "vote_count": 106442
               },
               {
                 "name": "GPT-Image-2.6 Sunburst (Medium)",
-                "rank": 2
+                "rank": 2,
+                "rating": 1415.376967352213,
+                "vote_count": 27810
               },
               {
                 "name": "GPT-Image-2.5 Flare",
-                "rank": 3
+                "rank": 3,
+                "rating": 1399.2304939011674,
+                "vote_count": 105176
               },
               {
                 "name": "GPT-Image-2 (Medium)",
-                "rank": 4
+                "rank": 4,
+                "rating": 1380.2843889907688,
+                "vote_count": 124549
               },
               {
                 "name": "MAI-Image-2.7",
-                "rank": 5
+                "rank": 5,
+                "rating": 1377.543207588139,
+                "vote_count": 6846
               }
             ]
           }

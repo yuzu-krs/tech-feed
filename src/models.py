@@ -74,6 +74,8 @@ class Collection:
 class RankedModel:
     rank: int
     name: str
+    rating: float | None = None
+    vote_count: int | None = None
 
 
 @dataclass(frozen=True)
