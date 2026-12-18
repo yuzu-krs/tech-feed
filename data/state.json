@@ -9542,68 +9542,98 @@
       "benchmark": {
         "leaderboards": [
           {
-            "category": "coding",
-            "published_on": "2026-12-15",
+            "category": "agent",
+            "published_on": "2026-12-17",
             "rows": [
               {
-                "name": "GPT-6.3 Astra (Max)",
+                "agent_score": 0.34517903959385476,
+                "cost_per_task": 10.9857503,
+                "name": "Claude Fable 5.2 (Max)",
                 "rank": 1,
-                "rating": 1568.1478213761934,
-                "vote_count": 313
+                "rating": null,
+                "session_count": 15552,
+                "vote_count": null
               },
               {
-                "name": "Gemini 4 Carbon (High)",
+                "agent_score": 0.29081179696603926,
+                "cost_per_task": 4.0887401,
+                "name": "GPT-6.3 Astra (Max)",
                 "rank": 2,
-                "rating": 1548.783219403815,
-                "vote_count": 2356
+                "rating": null,
+                "session_count": 9325,
+                "vote_count": null
               },
               {
-                "name": "Gemini 4 Neon (xHigh)",
+                "agent_score": 0.27429796277232676,
+                "cost_per_task": 7.768925400000002,
+                "name": "Claude Opus 5.5 (Max)",
                 "rank": 3,
-                "rating": 1548.3789404502693,
-                "vote_count": 2795
+                "rating": null,
+                "session_count": 11154,
+                "vote_count": null
               },
               {
-                "name": "Gemini 4 Argon (High)",
+                "agent_score": 0.24015015685750823,
+                "cost_per_task": 2.5538973375,
+                "name": "Gemini 4 Neon (xHigh)",
                 "rank": 4,
-                "rating": 1544.244044734103,
-                "vote_count": 9462
+                "rating": null,
+                "session_count": 15758,
+                "vote_count": null
               },
               {
-                "name": "Claude Opus 5.5 (High)",
+                "agent_score": 0.21102862277230527,
+                "cost_per_task": 2.2227864,
+                "name": "Gemini 4 Carbon (High)",
                 "rank": 5,
-                "rating": 1538.5447345349144,
-                "vote_count": 5037
+                "rating": null,
+                "session_count": 65511,
+                "vote_count": null
               },
               {
-                "name": "Claude Opus 4.6",
+                "agent_score": 0.21042472274335763,
+                "cost_per_task": 0.7759584,
+                "name": "GPT-6.3 Astra (Medium)",
                 "rank": 6,
-                "rating": 1533.8184585173237,
-                "vote_count": 24360
+                "rating": null,
+                "session_count": 5899,
+                "vote_count": null
               },
               {
-                "name": "MiMo-V2.6-Pro",
+                "agent_score": 0.1798431841684257,
+                "cost_per_task": 2.452011,
+                "name": "Claude Opus 5.5 (High)",
                 "rank": 7,
-                "rating": 1533.6169314280241,
-                "vote_count": 1075
+                "rating": null,
+                "session_count": 22391,
+                "vote_count": null
               },
               {
-                "name": "Claude Opus 5 (Max)",
+                "agent_score": 0.17698867557026723,
+                "cost_per_task": 4.6078835,
+                "name": "Claude Sonnet 5.5 (Max)",
                 "rank": 8,
-                "rating": 1531.4749699127833,
-                "vote_count": 8740
+                "rating": null,
+                "session_count": 6868,
+                "vote_count": null
               },
               {
-                "name": "Claude Opus 5 (High)",
+                "agent_score": 0.16275328621601887,
+                "cost_per_task": 8.759343500000004,
+                "name": "Claude Fable 5.1 (Max)",
                 "rank": 9,
-                "rating": 1530.7649777608667,
-                "vote_count": 18530
+                "rating": null,
+                "session_count": 12134,
+                "vote_count": null
               },
               {
-                "name": "Claude Opus 4.6 (High)",
+                "agent_score": 0.16175915804050192,
+                "cost_per_task": 1.510749825,
+                "name": "Gemini 4 Hydrogen (xHigh)",
                 "rank": 10,
-                "rating": 1530.7488414212899,
-                "vote_count": 21575
+                "rating": null,
+                "session_count": 18175,
+                "vote_count": null
               }
             ]
           },
@@ -9612,33 +9642,48 @@
             "published_on": "2026-12-16",
             "rows": [
               {
+                "agent_score": null,
+                "cost_per_task": null,
                 "name": "GPT-Image-2.5 Sunburst",
                 "rank": 1,
                 "rating": 1428.4616976296531,
+                "session_count": null,
                 "vote_count": 106442
               },
               {
+                "agent_score": null,
+                "cost_per_task": null,
                 "name": "GPT-Image-2.6 Sunburst (Medium)",
                 "rank": 2,
                 "rating": 1415.376967352213,
+                "session_count": null,
                 "vote_count": 27810
               },
               {
+                "agent_score": null,
+                "cost_per_task": null,
                 "name": "GPT-Image-2.5 Flare",
                 "rank": 3,
                 "rating": 1399.2304939011674,
+                "session_count": null,
                 "vote_count": 105176
               },
               {
+                "agent_score": null,
+                "cost_per_task": null,
                 "name": "GPT-Image-2 (Medium)",
                 "rank": 4,
                 "rating": 1380.2843889907688,
+                "session_count": null,
                 "vote_count": 124549
               },
               {
+                "agent_score": null,
+                "cost_per_task": null,
                 "name": "MAI-Image-2.7",
                 "rank": 5,
                 "rating": 1377.543207588139,
+                "session_count": null,
                 "vote_count": 6846
               }
             ]

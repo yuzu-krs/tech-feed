@@ -15,6 +15,7 @@ CATEGORIES = (
 ARENA_LEADERBOARD = "https://arena.ai/leaderboard"
 # Where Arena publishes each overall ranking, and how the digest names it.
 ARENA_RANKINGS = {
+    "agent": ("Agent", "https://arena.ai/leaderboard/agent"),
     "coding": ("Coding", "https://arena.ai/leaderboard/chat/text/coding"),
     "text": ("Text", "https://arena.ai/leaderboard/chat/text"),
     "webdev": ("WebDev", "https://arena.ai/leaderboard/code/webdev"),
@@ -229,7 +230,14 @@ def _ranking(board: Leaderboard) -> Item:
     rows = []
     for model in sorted(board.rows, key=lambda model: model.rank):
         parts = [clean_text(model.name)]
-        if board.category == "coding":
+        if board.category == "agent":
+            if model.agent_score is not None:
+                parts.append(f"IPS {model.agent_score:+.3f}")
+            if model.cost_per_task is not None:
+                parts.append(f"${model.cost_per_task:.2f}/タスク")
+            if model.session_count is not None:
+                parts.append(f"{model.session_count:,}セッション")
+        elif board.category == "coding":
             if model.rating is not None:
                 parts.append(f"{model.rating:.0f}点")
             if model.vote_count is not None:
@@ -255,8 +263,11 @@ def _credit(entries: tuple[Entry, ...]) -> Rich:
 def _notes(category: str, entries: tuple[Entry, ...], benchmark: Benchmark | None = None) -> tuple[Rich, ...]:
     """What closes a section: the credit its sources ask for, then what Gemini translated."""
     if category == "benchmark":
-        return ((Piece("出典 "), Piece("Arena Team, Arena Leaderboard Dataset", ARENA_DATASET), Piece("（"),
-                 Piece("CC BY 4.0", CC_BY), Piece(f"、{clean_text(ranking_note(benchmark))}）")),)
+        credit = (Piece("出典 "), Piece("Arena Team, Arena Leaderboard Dataset", ARENA_DATASET), Piece("（"),
+                  Piece("CC BY 4.0", CC_BY), Piece(f"、{clean_text(ranking_note(benchmark))}）"))
+        if any(board.category == "agent" for board in benchmark.leaderboards):
+            return (credit, (Piece("IPSは公式評価値、タスク単価は中央値（USD）。"),))
+        return (credit,)
     notes = []
     if category == "security" and (credit := _credit(entries)):
         notes.append(credit)

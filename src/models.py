@@ -76,6 +76,9 @@ class RankedModel:
     name: str
     rating: float | None = None
     vote_count: int | None = None
+    agent_score: float | None = None
+    cost_per_task: float | None = None
+    session_count: int | None = None
 
 
 @dataclass(frozen=True)

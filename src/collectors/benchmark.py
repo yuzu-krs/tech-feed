@@ -6,7 +6,7 @@ from math import isfinite
 from src.http import HttpClient
 from src.models import Benchmark, Leaderboard, RankedModel, Source
 
-RANKINGS = ("coding", "text_to_image")
+RANKINGS = ("agent", "text_to_image")
 
 
 def collect(source: Source, client: HttpClient, now: datetime) -> Benchmark:
@@ -16,7 +16,7 @@ def collect(source: Source, client: HttpClient, now: datetime) -> Benchmark:
 
 
 def _ranking(source: Source, client: HttpClient, config: str) -> Leaderboard:
-    top_n = int(source.options.get("top_n", 10 if config == "coding" else 5))
+    top_n = int(source.options.get("top_n", 10 if config in {"agent", "coding"} else 5))
     dataset_config, category = ("text", "coding") if config == "coding" else (config, "overall")
     query = {
         "dataset": "lmarena-ai/leaderboard-dataset",
@@ -58,17 +58,26 @@ def _ranking(source: Source, client: HttpClient, config: str) -> Leaderboard:
         ):
             raise ValueError("invalid Arena model, date or rank")
         dates.add(date.fromisoformat(published))
-        rating, votes = record.get("rating"), record.get("vote_count")
-        if type(rating) not in (int, float) or not isfinite(rating):
-            rating = None
-        if type(votes) not in (int, float) or not isfinite(votes) or votes < 0 or votes != int(votes):
-            votes = None
+        cost = _number(record.get("cost_per_task_p50"))
         rows[int(rank)] = RankedModel(
-            rank=int(rank), name=name, rating=rating,
-            vote_count=int(votes) if votes is not None else None,
+            rank=int(rank), name=name,
+            rating=_number(record.get("rating")),
+            vote_count=_count(record.get("vote_count")),
+            agent_score=_number(record.get("score")) if config == "agent" else None,
+            cost_per_task=cost if cost is not None and cost >= 0 else None,
+            session_count=_count(record.get("session_count")),
         )
     if len(dates) != 1 or len(rows) != top_n:
         raise ValueError("Arena ranks do not form a single complete snapshot")
     return Leaderboard(
         category=config, rows=tuple(rows[rank] for rank in range(1, top_n + 1)), published_on=dates.pop()
     )
+
+
+def _number(value: object) -> float | None:
+    return float(value) if type(value) in (int, float) and isfinite(value) else None
+
+
+def _count(value: object) -> int | None:
+    number = _number(value)
+    return int(number) if number is not None and number >= 0 and number.is_integer() else None
