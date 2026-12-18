@@ -385,6 +385,23 @@ def _publication(issue: Digest | None, feed_url: str) -> dict[Path, bytes] | Non
     }
 
 
+def _render_latest() -> int:
+    """Regenerate the latest saved issue without collecting or changing its publication date."""
+    config = load_config(ROOT / "config")
+    run_state = storage.load(ROOT / "data" / "state.json")
+    latest = max(run_state["digests"], default=None)
+    issue = storage.digest_from_record(run_state["digests"][latest]) if latest else None
+    publication = _publication(issue, config.settings["feed_url"])
+    if publication is not None:
+        storage.replace_all(publication)
+    feed_hash = _published_hash()
+    _workflow_output({
+        "feed_hash": feed_hash,
+        "deploy": str(feed_hash != run_state["rss"].get("deployed_sha256")).lower(),
+    })
+    return 0
+
+
 def _resolve_discord(run_state: dict, part_id: str, outcome: str) -> None:
     day, _, part = part_id.partition(":")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or not re.fullmatch(r"[1-9]\d*", part):
@@ -462,7 +479,7 @@ def _finish(args: argparse.Namespace) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("prepare", "finish"), nargs="?", default="prepare")
+    parser.add_argument("operation", choices=("prepare", "finish", "render-latest"), nargs="?", default="prepare")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--republish", action="store_true")
     parser.add_argument("--persist-git", action="store_true")
@@ -472,6 +489,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.operation == "finish" and args.dry_run:
         parser.error("--dry-run is for preparation only")
+    if args.operation == "render-latest":
+        return _render_latest()
     return _prepare(args) if args.operation == "prepare" else _finish(args)
 
 

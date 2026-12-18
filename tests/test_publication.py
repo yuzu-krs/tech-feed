@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from src import state
-from src.main import ROOT, _finish, _prepare, _published_days, _published_hash
+from src.main import ROOT, _finish, _prepare, _published_days, _published_hash, _render_latest
 from src.models import UTC, Digest, Entry
 from src.publishers import page, rss
 
@@ -110,6 +110,22 @@ def test_a_day_without_an_issue_leaves_the_last_publication_as_it_is(monkeypatch
     # Only the publication is left alone: what the run learned is saved for the next run.
     run = state.load(root / "data" / "state.json")
     assert run["sources"]["zenn_1"]["last_success_at"] and TODAY.isoformat() not in run["digests"]
+
+
+def test_render_latest_keeps_saved_issue_and_publication_time(monkeypatch, tmp_path: Path):
+    yesterday = _issue(TODAY - timedelta(days=1), _entry(1))
+    root = _repository(tmp_path, yesterday)
+    monkeypatch.setattr("src.main.ROOT", root)
+    output = tmp_path / "github-output.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    before = (root / "data" / "state.json").read_bytes()
+    old = ElementTree.fromstring(_published(root)["feed.xml"]).find("./channel/item")
+    assert _render_latest() == 0
+    item = ElementTree.fromstring(_published(root)["feed.xml"]).find("./channel/item")
+    assert item.findtext("guid") == old.findtext("guid")
+    assert item.findtext("pubDate") == old.findtext("pubDate")
+    assert (root / "data" / "state.json").read_bytes() == before
+    assert "deploy=true" in output.read_text(encoding="utf-8")
 
 
 def test_before_the_first_issue_an_empty_feed_and_page_are_published(monkeypatch, tmp_path: Path):

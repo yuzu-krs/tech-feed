@@ -14,6 +14,10 @@ on:
         description: "今日の日次号を配信し直す（公開日時を更新）"
         type: boolean
         default: false
+      render_latest:
+        description: "最新の日次号の表示だけを再生成して公開する"
+        type: boolean
+        default: false
       discord_part:
         description: "確認対象の分割メッセージ（YYYY-MM-DD:N）"
         type: string
@@ -63,9 +67,12 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run == true }}
           REPUBLISH: ${{ inputs.republish == true }}
+          RENDER_LATEST: ${{ inputs.render_latest == true }}
         run: |
           if [[ "$DRY_RUN" == "true" ]]; then
             python -m src.main --dry-run
+          elif [[ "$RENDER_LATEST" == "true" ]]; then
+            python -m src.main render-latest
           elif [[ "$REPUBLISH" == "true" ]]; then
             python -m src.main prepare --republish
           else
