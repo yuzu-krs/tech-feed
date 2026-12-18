@@ -12191,7 +12191,8 @@
       },
       {
         "content": "**🚀 Release News｜GitHub Changelog**\n・[2026年12月18日にGitHub Copilotモデルのサポートが終了します](https://blog.github.com/changelog/2026-12-18-github-copilot-models-deprecated-on-december-18-2026/)\n・[GitHub AppsがActionsワークフローを資格情報として信頼するようになりました](https://blog.github.com/changelog/2026-12-18-github-apps-now-trust-actions-workflows-as-credentials/)\n・[GitHub CopilotにおけるGemini Helium](https://blog.github.com/changelog/2026-12-18-gemini-helium-in-github-copilot/)\n・[AI Scanに弱く古い暗号に関するアラートが追加されました](https://blog.github.com/changelog/2026-12-18-ai-scan-support-for-cryptographic-strength-and-pqc-migration-alerts-public-previ/)\n・[GitHub MobileでのCopilotに関する個別のポリシー設定が可能になりました](https://blog.github.com/changelog/2026-12-18-standalone-policy-for-copilot-in-github-mobile-ga/)\n・[Copilotの使用状況メトリクスにおけるVS Codeのエージェント数が修正されました](https://blog.github.com/changelog/2026-12-17-corrected-vs-code-agent-counts-in-copilot-usage-metrics/)\n・[GitHub Copilotのアプリバージョンが使用状況メトリクスAPIで利用可能になりました](https://blog.github.com/changelog/2026-12-17-copilot-app-versions-now-available-in-the-usage-metrics-api-ga/)\nタイトルの日本語訳はGemini APIによる機械翻訳です。",
-        "status": "inflight"
+        "message_id": "1583605650053791865",
+        "status": "sent"
       }
     ]
   },
