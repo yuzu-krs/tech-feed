@@ -329,6 +329,7 @@ def test_each_ranking_lists_five_places_and_news_names_its_publisher():
     )
     assert description.count("<li>5. ") == 3 and description.count("<li>6. ") == 0
     assert '<li><span class="rank">1.</span> text 1</li><li><span class="rank">2.</span> ' in page_html
+    assert page_html.count('<div class="boards">') == 1
     assert markdown.count("\n1\\. ") == 3
     assert "Text・WebDev・Text-to-Imageの総合1〜5位を抜粋" in description and "CC BY 4.0" in description
     assert "Text・WebDev・Text-to-Imageの総合1〜5位を抜粋" in page_html and "Text・WebDev・Text-to-Imageの総合1〜5位を抜粋" in markdown

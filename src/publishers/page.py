@@ -154,6 +154,9 @@ li + li { border-top: 1px solid var(--line); }
 .boards { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .ranking-title { margin: 0; padding: 0.85rem 1rem; font-size: 0.92rem; font-weight: 700; background: var(--benchmark-soft); }
 .ranking-title a { color: var(--benchmark); }
+@media (min-width: 48rem) {
+  .ranking-title { min-height: 5rem; }
+}
 .ranking li { display: flex; gap: 0.6rem; padding: 0.75rem 1rem; font-size: 0.91rem; }
 .rank { color: var(--muted); font-variant-numeric: tabular-nums; }
 .ranking li:first-child { font-weight: 700; }
@@ -276,7 +279,7 @@ def _section(section: Section, day: str) -> str:
         ),
         "</section>",
     ]
-    return '<div class="boards">' + "".join(parts) + "</div>"
+    return "".join(parts)
 
 
 def _issue(digest: Digest) -> str:
