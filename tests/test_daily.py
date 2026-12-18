@@ -39,7 +39,7 @@ def test_news_scope_is_limited_to_three_publishers():
     config = load_config(ROOT / "config")
     news_sources = [value for value in config.sources if value.category == "news"]
     assert {value.name for value in news_sources} == {"Zenn", "Qiita", "GIGAZINE"}
-    assert len([value for value in news_sources if value.kind == "zenn"]) == 38
+    assert len([value for value in news_sources if value.kind == "zenn"]) == 36
     assert config.settings["max_items"]["news"] == {"Zenn": 15, "Qiita": 8, "GIGAZINE": 3}
 
 
@@ -90,6 +90,14 @@ def test_ai_news_filters_unrelated_titles_and_balances_relevant_articles():
     ]
     use_case = replace(_article(0, "gigazine"), title="自動車開発に生成AIを使う新サービスを発表")
     assert len(news.relevant_entries([*entries, use_case])) == 8
+
+
+def test_local_llm_articles_are_excluded_across_publishers():
+    for source in ("zenn_1", "qiita", "gigazine"):
+        local = replace(_article(1, source), title="ローカルLLMのベンチマークを実測")
+        ollama = replace(_article(2, source), title="Ollamaの設定を検証")
+        remote = replace(_article(3, source), title="Claude Codeの設定を検証")
+        assert news.relevant_entries([local, ollama, remote]) == [remote]
 
 
 def test_zenn_includes_technical_ai_articles_without_a_result_keyword():

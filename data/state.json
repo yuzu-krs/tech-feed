@@ -11568,26 +11568,6 @@
         },
         {
           "aliases": [
-            "qiita:c95aaaae7e7fbd9aba8c"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://qiita.com/haruki2000/items/c95aaaae7e7fbd9aba8c",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T19:48:29+00:00",
-          "source": "qiita",
-          "summary": "",
-          "summary_ja": "",
-          "title": "ローカルLLM×FFmpeg×監査台帳で作る、安全重視のYouTube動画自動生成・自動投稿パイプライン設計",
-          "title_ja": "",
-          "url": "https://qiita.com/haruki2000/items/c95aaaae7e7fbd9aba8c"
-        },
-        {
-          "aliases": [
             "guid:zenn:https://zenn.dev/kudosho/articles/ai-era-can-you-still-build"
           ],
           "category": "news",
@@ -11725,6 +11705,26 @@
           "title": "Claude Codeと作った競馬AI予想ブログ。無料VMで全自動運用し、外れも含めた回収率87.2%を公開するまで",
           "title_ja": "",
           "url": "https://zenn.dev/tarohiro1971/articles/2ca56d30cfa7b5"
+        },
+        {
+          "aliases": [
+            "qiita:0bb7c2e4d22ab0883e07"
+          ],
+          "category": "news",
+          "cvss": 0,
+          "cvss_source": "",
+          "cvss_vector": "",
+          "cvss_version": "",
+          "key": "url:https://qiita.com/whitemarshall/items/0bb7c2e4d22ab0883e07",
+          "priority": [],
+          "products": [],
+          "published_at": "2026-12-18T13:02:57+00:00",
+          "source": "qiita",
+          "summary": "",
+          "summary_ja": "",
+          "title": "主要LLMランキングとコスト比較：6大ベンチマーク・課金実態・用途別選定【2026-12】",
+          "title_ja": "",
+          "url": "https://qiita.com/whitemarshall/items/0bb7c2e4d22ab0883e07"
         },
         {
           "aliases": [
@@ -12046,7 +12046,6 @@
         "zenn_29": "Zenn",
         "zenn_3": "Zenn",
         "zenn_30": "Zenn",
-        "zenn_32": "Zenn",
         "zenn_4": "Zenn",
         "zenn_5": "Zenn",
         "zenn_6": "Zenn",
@@ -12064,7 +12063,6 @@
         "zenn_langgraph": "Zenn",
         "zenn_llmops": "Zenn",
         "zenn_mcp": "Zenn",
-        "zenn_ollama": "Zenn",
         "zenn_openai": "Zenn",
         "zenn_playwright": "Zenn",
         "zenn_powerautomate": "Zenn",

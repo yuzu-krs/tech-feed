@@ -29,8 +29,6 @@ sources:
   - {id: zenn_28, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E3%83%97%E3%83%AD%E3%83%B3%E3%83%97%E3%83%88%E3%82%A8%E3%83%B3%E3%82%B8%E3%83%8B%E3%82%A2%E3%83%AA%E3%83%B3%E3%82%B0/feed"}
   - {id: zenn_29, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E7%94%BB%E5%83%8F%E7%94%9F%E6%88%90/feed"}
   - {id: zenn_30, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E3%83%9E%E3%83%AB%E3%83%81%E3%83%A2%E3%83%BC%E3%83%80%E3%83%AB/feed"}
-  - {id: zenn_ollama, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/ollama/feed"}
-  - {id: zenn_32, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E3%83%AD%E3%83%BC%E3%82%AB%E3%83%ABllm/feed"}
   - {id: zenn_langchain, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/langchain/feed"}
   - {id: zenn_langgraph, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/langgraph/feed"}
   - {id: zenn_agentskills, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/agentskills/feed"}

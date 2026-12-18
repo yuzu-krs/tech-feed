@@ -239,12 +239,23 @@ def _relevance(title: str) -> int:
     return 0
 
 
+_LOCAL_LLM = re.compile(
+    r"(?:ローカル|オンデバイス|オフライン|自宅|自前|手元)(?:\s*(?:で|の|向け|環境|稼働|実行|運用|構築|動かす))*\s*(?:llm|slm|aiモデル|大規模言語モデル|生成モデル|推論)|"
+    r"(?:llm|大規模言語モデル)\s*(?:を|の)?\s*(?:ローカル|オンデバイス|オフライン|自宅|手元)|"
+    r"\b(?:local\s+(?:llms?|slms?|inference)|on[- ]device\s+(?:llms?|inference)|"
+    r"self[- ]hosted\s+llms?|ollama|lm\s*studio|llama\.cpp|mlx[- ]lm)\b",
+    re.ASCII,
+)
+
+
 def is_relevant(entry: Entry) -> bool:
+    title = normalize("NFKC", entry.title).casefold()
+    if _LOCAL_LLM.search(title):
+        return False
     if _relevance(entry.title):
         return True
     if not entry.source.startswith("zenn_"):
         return False
-    title = normalize("NFKC", entry.title).casefold()
     # Zenn is the primary editorial source: include technical AI topics even
     # when the headline does not explicitly mention a practical use or result.
     return not _CONSUMER_TOPIC.search(title) and bool(
