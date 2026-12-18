@@ -202,21 +202,21 @@ def test_arena_collects_the_top_five_of_each_overall_ranking():
     )
 
 
-def test_agent_top_ten_and_image_top_five():
+def test_agent_top_fifteen_and_image_top_five():
     source = Source("arena", "LM Arena", "benchmark", "arena", "https://example.com/filter")
-    agent = _arena_payload(count=10)
+    agent = _arena_payload(count=15)
     for item in agent["rows"]:
         item["row"].update(score=0.290812, cost_per_task_p50=4.08874, session_count=9325.0)
     client = Rankings({"agent": agent, "text_to_image": _arena_payload()})
     result = benchmark.collect(source, client, NOW)
     assert [(board.category, len(board.rows)) for board in result.leaderboards] == [
-        ("agent", 10), ("text_to_image", 5)
+        ("agent", 15), ("text_to_image", 5)
     ]
     queries = [params for _, params in client.calls]
     assert result.leaderboards[0].rows[0].agent_score == 0.290812
     assert result.leaderboards[0].rows[0].cost_per_task == 4.08874
     assert result.leaderboards[0].rows[0].session_count == 9325
-    assert "'overall'" in queries[0]["where"] and queries[0]["length"] == 10
+    assert "'overall'" in queries[0]["where"] and queries[0]["length"] == 15
     assert "'overall'" in queries[1]["where"] and queries[1]["length"] == 5
 
 
@@ -224,7 +224,7 @@ def test_one_incomplete_ranking_omits_the_whole_section():
     source = Source("arena", "LM Arena", "benchmark", "arena", "https://example.com/filter")
     broken = _arena_payload()
     broken["partial"] = True
-    pages = {"agent": _arena_payload(count=10), "text_to_image": broken}
+    pages = {"agent": _arena_payload(count=15), "text_to_image": broken}
     with pytest.raises(ValueError):
         benchmark.collect(source, Rankings(pages), NOW)
 

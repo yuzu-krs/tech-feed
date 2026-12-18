@@ -16,7 +16,8 @@ def collect(source: Source, client: HttpClient, now: datetime) -> Benchmark:
 
 
 def _ranking(source: Source, client: HttpClient, config: str) -> Leaderboard:
-    top_n = int(source.options.get("top_n", 10 if config in {"agent", "coding"} else 5))
+    default_top_n = {"agent": 15, "coding": 10}.get(config, 5)
+    top_n = int(source.options.get("top_n", default_top_n))
     dataset_config, category = ("text", "coding") if config == "coding" else (config, "overall")
     query = {
         "dataset": "lmarena-ai/leaderboard-dataset",

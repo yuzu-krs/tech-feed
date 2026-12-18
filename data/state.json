@@ -9634,6 +9634,51 @@
                 "rating": null,
                 "session_count": 18175,
                 "vote_count": null
+              },
+              {
+                "agent_score": 0.15589853099380743,
+                "cost_per_task": 7.306299999999999,
+                "name": "GPT-6 Astra (Max)",
+                "rank": 11,
+                "rating": null,
+                "session_count": 12575,
+                "vote_count": null
+              },
+              {
+                "agent_score": 0.1416260067275106,
+                "cost_per_task": 3.6029565999999997,
+                "name": "GPT-6.2 Astra (Max)",
+                "rank": 12,
+                "rating": null,
+                "session_count": 13160,
+                "vote_count": null
+              },
+              {
+                "agent_score": 0.13067968016978754,
+                "cost_per_task": 0.9666476999999998,
+                "name": "GPT-6.1 Terra (Max)",
+                "rank": 13,
+                "rating": null,
+                "session_count": 34871,
+                "vote_count": null
+              },
+              {
+                "agent_score": 0.13040223085595207,
+                "cost_per_task": 1.1784862,
+                "name": "GPT-6.1 Sol (Max)",
+                "rank": 14,
+                "rating": null,
+                "session_count": 29893,
+                "vote_count": null
+              },
+              {
+                "agent_score": 0.1260654345548018,
+                "cost_per_task": 0.98921,
+                "name": "Claude Sonnet 5.5 (High)",
+                "rank": 15,
+                "rating": null,
+                "session_count": 9834,
+                "vote_count": null
               }
             ]
           },

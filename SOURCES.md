@@ -31,7 +31,7 @@ tech-feedは元ページへ誘導する広告なしの日次リンク集です�
 
 | 情報源 | 利用条件 | tech-feedの利用 |
 | --- | --- | --- |
-| Arena Leaderboard Dataset | データセットカードは `license: cc-by-4.0` と示します。CC BY 4.0は、作成者のクレジット、ライセンス表示へのリンク、加工した旨の表示を条件に再配布と商用利用を認めます。カードに取得頻度や商用利用の追加条件はありません。 [公式データセット](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) [公式データセット案内](https://arena.ai/blog/arena-leaderboard-dataset) [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 公式データセットの `agent` の `overall` と `text_to_image` の `overall` の各 `latest` を公開Dataset Viewer APIで毎日取得します。「Arena Team, Arena Leaderboard Dataset」「CC BY 4.0」「Agent総合上位10位・Text-to-Image総合上位5位を抜粋」と各ランキングのデータ公開日を表示します。 [Dataset Viewer API](https://huggingface.co/docs/dataset-viewer/filter) [公式ランキング](https://arena.ai/leaderboard/agent) |
+| Arena Leaderboard Dataset | データセットカードは `license: cc-by-4.0` と示します。CC BY 4.0は、作成者のクレジット、ライセンス表示へのリンク、加工した旨の表示を条件に再配布と商用利用を認めます。カードに取得頻度や商用利用の追加条件はありません。 [公式データセット](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) [公式データセット案内](https://arena.ai/blog/arena-leaderboard-dataset) [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 公式データセットの `agent` の `overall` と `text_to_image` の `overall` の各 `latest` を公開Dataset Viewer APIで毎日取得します。「Arena Team, Arena Leaderboard Dataset」「CC BY 4.0」「Agent総合上位15位・Text-to-Image総合上位5位を抜粋」と各ランキングのデータ公開日を表示します。 [Dataset Viewer API](https://huggingface.co/docs/dataset-viewer/filter) [公式ランキング](https://arena.ai/leaderboard/agent) |
 
 ## Security News と Release News
 
