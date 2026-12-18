@@ -17,6 +17,7 @@ from src.formatters.common import (
     clean_piece,
     clean_text,
     daily_title,
+    ranking_url,
     safe_url,
     sections,
 )
@@ -151,14 +152,18 @@ li { overflow-wrap: anywhere; }
 li + li { border-top: 1px solid var(--line); }
 .links a { display: flex; align-items: center; gap: 1rem; justify-content: space-between; padding: 1rem 1.25rem; color: var(--ink); font-weight: 500; text-decoration: none; }
 .links a::after { content: "↗"; color: var(--muted); font-size: 0.95rem; }
-.boards { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.boards { display: grid; align-items: start; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .ranking-title { margin: 0; padding: 0.85rem 1rem; font-size: 0.92rem; font-weight: 700; background: var(--benchmark-soft); }
 .ranking-title a { color: var(--benchmark); }
 @media (min-width: 48rem) {
   .ranking-title { min-height: 5rem; }
 }
 .ranking li { display: flex; gap: 0.6rem; padding: 0.75rem 1rem; font-size: 0.91rem; }
-.rank { color: var(--muted); font-variant-numeric: tabular-nums; }
+.rank { flex: 0 0 1.5rem; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rank-content { min-width: 0; }
+.rank-model { display: block; font-weight: 600; }
+.rank-metrics { display: block; margin-top: 0.25rem; color: var(--muted); font-size: 0.8rem; font-weight: 400; }
+.rank-metrics span { white-space: nowrap; }
 .ranking li:first-child { font-weight: 700; }
 .vulns li, .empty { padding: 1.1rem 1.25rem; }
 .vuln-head { margin: 0; line-height: 1.85; }
@@ -234,10 +239,20 @@ def _news(section: Section) -> str:
 def _ranking(section: Section) -> str:
     parts = []
     for item in section.items:
-        rows = "".join(
-            f'<li><span class="rank">{_text(rank)}</span> {_text(name)}</li>' for rank, name in item.rows
-        )
-        parts.append(f'<div class="board"><p class="ranking-title">{_rich(item.line)}</p><ol class="ranking">{rows}</ol></div>')
+        rows = []
+        for rank, name in item.rows:
+            label = _text(name)
+            if item.line[0].url == ranking_url("agent"):
+                model, separator, metrics = name.partition("｜")
+                if separator:
+                    details = "｜".join(f'<span>{_text(metric)}</span>' for metric in metrics.split("｜"))
+                    label = (
+                        f'<span class="rank-content"><span class="rank-model">{_text(model)}</span>'
+                        f'<span class="rank-metrics">{details}</span></span>'
+                    )
+            rows.append(f'<li><span class="rank">{_text(rank)}</span> {label}</li>')
+        parts.append(f'<div class="board"><p class="ranking-title">{_rich(item.line)}</p>'
+                     f'<ol class="ranking">{"".join(rows)}</ol></div>')
     return '<div class="boards">' + "".join(parts) + "</div>"
 
 
