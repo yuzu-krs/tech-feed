@@ -181,8 +181,7 @@ def _choose(
                 selected.append(entry)
                 count += 1
         if category == "news":
-            # Title relevance and publisher balance are evaluated across all candidates.
-            listed = news.allocate(listed, limits["news"], {source.id: source.name for source in config.sources})
+            listed = news.relevant_entries(listed, limits["news"])
             selected.extend(listed)
             count = len(listed)
         _log("category_selected", category=category, candidates=len(entries), selected=count)

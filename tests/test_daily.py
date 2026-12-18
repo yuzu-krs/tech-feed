@@ -39,8 +39,8 @@ def test_news_scope_is_limited_to_three_publishers():
     config = load_config(ROOT / "config")
     news_sources = [value for value in config.sources if value.category == "news"]
     assert {value.name for value in news_sources} == {"Zenn", "Qiita", "GIGAZINE"}
-    assert len([value for value in news_sources if value.kind == "zenn"]) == 8
-    assert config.settings["max_items"]["news"] == 20
+    assert len([value for value in news_sources if value.kind == "zenn"]) == 38
+    assert config.settings["max_items"]["news"] is None
 
 
 def _article(index: int, source: str = "qiita", key: str = "") -> Entry:
@@ -56,41 +56,34 @@ def test_ai_news_keeps_a_place_for_every_publisher_that_has_an_article():
     chosen = _choose(config, state.new_state(), {"news": candidates}, set(), [], NOW)
 
     news = [entry for entry in chosen if entry.category == "news"]
-    assert len(news) == 9
-    # No publisher takes every place while another has an article; each gets at most seven.
+    assert len(news) == 22
+    # Every relevant article is kept even when one publisher has more.
     assert {_article(0, "zenn_1", "z"), _article(0, "gigazine", "g")} <= set(news)
-    assert [entry.key for entry in news] == [*(f"item:{n}" for n in range(20, 13, -1)), "item:z", "item:g"]
+    assert [entry.key for entry in news] == [*(f"item:{n}" for n in range(20, 0, -1)), "item:z", "item:g"]
     # Shown newest first within its publisher, the oldest articles still read where the section lists them.
     section, = (section for section in sections(Digest(NOW.date(), NOW, chosen, {s.id: s.name for s in config.sources})) if section.category == "news")
     assert section.heading == "🤖 AI News"
-    assert [item.publisher[:4] for item in section.items] == ["Zenn", *(["Qiit"] * 7), "GIGA"]
-
-
-def test_with_too_few_places_the_publishers_with_the_newest_articles_keep_one():
-    entries = [_article(3, "qiita", "q3"), _article(2, "zenn_1", "z"), _article(1, "qiita", "q1"), _article(0, "gigazine", "g")]
-    publishers = {"qiita": "Qiita", "zenn_1": "Zenn", "gigazine": "GIGAZINE"}
-    # Three places and three publishers: each keeps its newest, before Qiita would get a second.
-    assert [entry.key for entry in news.allocate(entries, 3, publishers)] == ["item:q3", "item:z", "item:g"]
-    assert [entry.key for entry in news.allocate(entries, 2, publishers)] == ["item:q3", "item:z"]
-    assert [entry.key for entry in news.allocate(entries, 4, publishers)] == ["item:q3", "item:z", "item:q1", "item:g"]
+    assert [item.publisher[:4] for item in section.items] == ["Zenn", *(["Qiit"] * 20), "GIGA"]
 
 
 def test_ai_news_filters_unrelated_titles_and_balances_relevant_articles():
-    publishers = {"qiita": "Qiita", "zenn_1": "Zenn", "zenn_2": "Zenn", "gigazine": "GIGAZINE"}
     entries = [
         replace(_article(9), title="wslでelixir その188"),
         replace(_article(8, "gigazine"), title="AmazonがAIおもちゃを事前承認制に"),
         _article(7), _article(6), _article(5), _article(4),
         _article(3, "zenn_1"), _article(2, "zenn_2"), _article(1, "zenn_1"),
     ]
-    assert [e.key for e in news.allocate(entries, 4, publishers)] == [
-        "item:7", "item:6", "item:3", "item:2",
+    assert [e.key for e in news.relevant_entries(entries)] == [
+        "item:7", "item:6", "item:5", "item:4", "item:3", "item:2", "item:1",
     ]
-    assert len(news.allocate(entries, 12, publishers)) == 7
     use_case = replace(_article(0, "gigazine"), title="自動車開発に生成AIを使う新サービスを発表")
-    assert [e.key for e in news.allocate([*entries, use_case], 4, publishers)] == [
-        "item:7", "item:6", "item:3", "item:0",
-    ]
+    assert len(news.relevant_entries([*entries, use_case])) == 8
+
+
+def test_zenn_includes_technical_ai_articles_without_a_result_keyword():
+    entry = replace(_article(1, "zenn_1"), title="Claude Code のフックを作った")
+    unrelated = replace(_article(2, "zenn_1"), title="今日の晩ごはん")
+    assert news.relevant_entries([entry, unrelated]) == [entry]
 
 
 def test_ai_news_prioritizes_concrete_quality_work_and_includes_substantive_ai_news():
@@ -104,11 +97,7 @@ def test_ai_news_prioritizes_concrete_quality_work_and_includes_substantive_ai_n
         replace(_article(2, "gigazine"), title="会議を文字起こしするAIアプリが登場"),
         replace(_article(1, "gigazine"), title="画像生成AIの新モデルを研究チームが発表"),
     ]
-    publishers = {"qiita": "Qiita", "zenn_1": "Zenn", "gigazine": "GIGAZINE"}
-    assert [entry.key for entry in news.allocate(entries, 4, publishers)] == [
-        "item:4", "item:3", "item:2", "item:1",
-    ]
-    assert [entry.key for entry in news.allocate(entries, 20, publishers)] == [
+    assert [entry.key for entry in news.relevant_entries(entries)] == [
         "item:5", "item:4", "item:3", "item:2", "item:1",
     ]
 
@@ -148,7 +137,7 @@ def test_model_precedence_and_limit_do_not_carry_over():
     }
     chosen = _choose(config, run, candidates, set(), [], NOW)
     assert model in chosen and tutorial in chosen and release_coverage not in chosen
-    assert [value for value in chosen if value.category == "news"] == [tutorial, *reversed(entries[-6:])]
+    assert [value for value in chosen if value.category == "news"] == [tutorial, *reversed(entries)]
     assert _choose(config, run, candidates, set(), [], NOW + timedelta(days=1)) == ()
 
 

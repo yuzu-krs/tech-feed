@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from unicodedata import normalize
 from urllib.parse import urlsplit
@@ -240,19 +239,34 @@ def _relevance(title: str) -> int:
     return 0
 
 
-def allocate(entries: Sequence[Entry], limit: int, publishers: Mapping[str, str]) -> list[Entry]:
-    """Rank within each publisher, then take one per round with a seven-article cap."""
-    counts: dict[str, int] = defaultdict(int)
-    rounds: dict[int, list[Entry]] = defaultdict(list)
-    relevant = [(level, entry) for entry in entries if (level := _relevance(entry.title))]
-    for _, entry in sorted(relevant, key=lambda pair: pair[0], reverse=True):
-        publisher = publishers.get(entry.source, entry.source)
-        if counts[publisher] < 7:
-            rounds[counts[publisher]].append(entry)
-            counts[publisher] += 1
-    ordered = [entry for batch in rounds.values() for entry in batch]
-    kept = {entry.key for entry in ordered[:limit]}
-    return [entry for entry in entries if entry.key in kept]
+def is_relevant(entry: Entry) -> bool:
+    if _relevance(entry.title):
+        return True
+    if not entry.source.startswith("zenn_"):
+        return False
+    title = normalize("NFKC", entry.title).casefold()
+    # Zenn is the primary editorial source: include technical AI topics even
+    # when the headline does not explicitly mention a practical use or result.
+    return not _CONSUMER_TOPIC.search(title) and bool(
+        _AI_TOPIC.search(title)
+        or _TECHNICAL_TOPIC.search(title)
+        or re.search(
+            r"エージェント|ハーネス|プロンプト|量子化|ニューラルネット|機械学習|"
+            r"推論|生成モデル|拡散モデル|自動テスト|テスト|"
+            r"\b(?:muse|kiro|vllm|qwen|deepseek|transformer|agentic|agent|vlm|nano banana|seedance)\b",
+            title, re.ASCII,
+        )
+    )
+
+
+def relevant_entries(entries: Sequence[Entry], limit: int | None = None) -> list[Entry]:
+    """Include every relevant article unless an explicit total limit is configured."""
+    relevant = [entry for entry in entries if is_relevant(entry)]
+    if limit is None:
+        return relevant
+    ranked = sorted(relevant, key=lambda entry: _relevance(entry.title), reverse=True)
+    kept = {entry.key for entry in ranked[:limit]}
+    return [entry for entry in relevant if entry.key in kept]
 
 
 def references_model_release(entry: Entry, model_entries: list[Entry]) -> bool:

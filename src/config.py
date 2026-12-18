@@ -58,6 +58,8 @@ def load_config(directory: Path) -> Config:
     limits = settings.get("max_items", {})
     for category in CATEGORIES:
         limit = limits.get(category)
+        if category == "news" and limit is None:
+            continue
         if type(limit) is not int or limit < 1:
             raise ValueError(f"invalid max_items for {category}")
     if limits["benchmark"] != 5:

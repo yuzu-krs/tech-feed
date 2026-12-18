@@ -7,6 +7,36 @@ sources:
   - {id: zenn_6, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/ai%E3%82%A8%E3%83%BC%E3%82%B8%E3%82%A7%E3%83%B3%E3%83%88/feed"}
   - {id: zenn_7, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/mlops/feed"}
   - {id: zenn_8, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/chatgpt/feed"}
+  - {id: zenn_claudecode, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/claudecode/feed"}
+  - {id: zenn_claude, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/claude/feed"}
+  - {id: zenn_codex, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/codex/feed"}
+  - {id: zenn_gemini, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/gemini/feed"}
+  - {id: zenn_mcp, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/mcp/feed"}
+  - {id: zenn_rag, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/rag/feed"}
+  - {id: zenn_githubcopilot, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/githubcopilot/feed"}
+  - {id: zenn_copilot, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/copilot/feed"}
+  - {id: zenn_17, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/ai%E9%A7%86%E5%8B%95%E9%96%8B%E7%99%BA/feed"}
+  - {id: zenn_18, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/ai%E3%82%B3%E3%83%BC%E3%83%87%E3%82%A3%E3%83%B3%E3%82%B0/feed"}
+  - {id: zenn_vibecoding, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/vibecoding/feed"}
+  - {id: zenn_llmops, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/llmops/feed"}
+  - {id: zenn_21, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/ai%E6%B4%BB%E7%94%A8/feed"}
+  - {id: zenn_22, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E6%A5%AD%E5%8B%99%E8%87%AA%E5%8B%95%E5%8C%96/feed"}
+  - {id: zenn_23, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E3%83%86%E3%82%B9%E3%83%88%E8%87%AA%E5%8B%95%E5%8C%96/feed"}
+  - {id: zenn_24, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E3%82%BD%E3%83%95%E3%83%88%E3%82%A6%E3%82%A7%E3%82%A2%E3%83%86%E3%82%B9%E3%83%88/feed"}
+  - {id: zenn_25, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E5%8D%98%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88/feed"}
+  - {id: zenn_playwright, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/playwright/feed"}
+  - {id: zenn_27, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E3%83%97%E3%83%AD%E3%83%B3%E3%83%97%E3%83%88/feed"}
+  - {id: zenn_28, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E3%83%97%E3%83%AD%E3%83%B3%E3%83%97%E3%83%88%E3%82%A8%E3%83%B3%E3%82%B8%E3%83%8B%E3%82%A2%E3%83%AA%E3%83%B3%E3%82%B0/feed"}
+  - {id: zenn_29, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E7%94%BB%E5%83%8F%E7%94%9F%E6%88%90/feed"}
+  - {id: zenn_30, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E3%83%9E%E3%83%AB%E3%83%81%E3%83%A2%E3%83%BC%E3%83%80%E3%83%AB/feed"}
+  - {id: zenn_ollama, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/ollama/feed"}
+  - {id: zenn_32, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/%E3%83%AD%E3%83%BC%E3%82%AB%E3%83%ABllm/feed"}
+  - {id: zenn_langchain, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/langchain/feed"}
+  - {id: zenn_langgraph, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/langgraph/feed"}
+  - {id: zenn_agentskills, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/agentskills/feed"}
+  - {id: zenn_a2a, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/a2a/feed"}
+  - {id: zenn_openai, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/openai/feed"}
+  - {id: zenn_powerautomate, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/powerautomate/feed"}
   - id: qiita
     name: Qiita
     category: news
