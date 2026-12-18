@@ -1,6 +1,7 @@
 """HTML for the RSS description: a conservative tag set that feed readers keep."""
 
 from html import escape
+from itertools import groupby
 
 from src.formatters.common import Item, Piece, clean_piece, clean_text, sections
 from src.models import Digest
@@ -34,7 +35,10 @@ def render(digest: Digest) -> str:
     blocks = []
     for section in sections(digest):
         blocks.append(f"<h3>{_text(section.heading)}</h3>")
-        if section.items and section.items[0].rows:
+        if section.category == "news":
+            for publisher, articles in groupby(section.items, key=lambda item: item.publisher):
+                blocks.append(f"<h4>{_text(publisher)}</h4><ul>" + "".join(map(_item, articles)) + "</ul>")
+        elif section.items and section.items[0].rows:
             blocks.extend(_ranking(item) for item in section.items)
         else:
             blocks.append("<ul>" + "".join(_item(item) for item in section.items) + "</ul>")

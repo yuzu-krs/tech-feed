@@ -62,8 +62,8 @@ def test_ai_news_keeps_a_place_for_every_publisher_that_has_an_article():
     assert [entry.key for entry in news] == [*(f"item:{n}" for n in range(20, 2, -1)), "item:z", "item:g"]
     # Shown newest first within its publisher, the oldest articles still read where the section lists them.
     section, = (section for section in sections(Digest(NOW.date(), NOW, chosen, {s.id: s.name for s in config.sources})) if section.category == "news")
-    assert section.heading == "🤖 AI News｜Zenn・Qiita・GIGAZINE"
-    assert [item.line[0].text[:4] for item in section.items] == ["Zenn", *(["Qiit"] * 18), "GIGA"]
+    assert section.heading == "🤖 AI News"
+    assert [item.publisher[:4] for item in section.items] == ["Zenn", *(["Qiit"] * 18), "GIGA"]
 
 
 def test_with_too_few_places_the_publishers_with_the_newest_articles_keep_one():

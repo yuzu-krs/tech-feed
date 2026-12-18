@@ -55,19 +55,6 @@ def safe_url(value: str) -> bool:
         return False
 
 
-def item_text(entry: Entry, digest: Digest) -> str:
-    """The text of an entry's link.
-
-    AI News names the publisher first; titles stay as published. A release
-    whose English title Gemini translated reads in Japanese.
-    """
-    if entry.category == "news":
-        return f"{digest.source_names.get(entry.source, entry.source)}{PUBLISHER_SEPARATOR}{entry.title}"
-    if entry.category == "releases" and entry.title_ja:
-        return entry.title_ja
-    return entry.title
-
-
 def ranking_name(category: str) -> str:
     return ARENA_RANKINGS.get(category, (category, ARENA_LEADERBOARD))[0]
 
@@ -96,7 +83,6 @@ KEV_LABEL = "CISA KEV 登録済み"
 # How a line joins what stands after it, how a publisher opens an AI News link,
 # and how a section's closing notes follow one another.
 MARK_SEPARATOR = "、"
-PUBLISHER_SEPARATOR = ": "
 NOTE_SEPARATOR = "。"
 
 
@@ -200,6 +186,7 @@ class Item:
     line: Rich
     marks: tuple[Piece, ...] = ()
     rows: tuple[tuple[str, str], ...] = ()
+    publisher: str = ""
 
 
 @dataclass(frozen=True)
@@ -221,7 +208,9 @@ TITLE_TRANSLATION_NOTE = "タイトルの日本語訳はGemini APIによる機�
 
 
 def _listed(entry: Entry, digest: Digest) -> Item:
-    return Item((Piece(item_text(entry, digest), entry.url),))
+    publisher = digest.source_names.get(entry.source, entry.source) if entry.category == "news" else ""
+    title = entry.title_ja if entry.category == "releases" and entry.title_ja else entry.title
+    return Item((Piece(title, entry.url),), publisher=clean_text(publisher))
 
 
 def _vulnerability(entry: Entry) -> Item:
@@ -299,12 +288,13 @@ def sections(digest: Digest) -> tuple[Section, ...]:
             # Zenn, Qiita, GIGAZINE; newest first within each publisher.
             newest_first = sorted(entries, key=lambda entry: (entry.published_at, entry.key), reverse=True)
             entries = tuple(sorted(newest_first, key=lambda entry: _publisher(digest, entry.source)[0]))
-            sources = sorted({entry.source for entry in entries}, key=lambda source: _publisher(digest, source))
+            heading = title
         else:
             sources = sorted({entry.source for entry in entries})
-        names = dict.fromkeys(clean_text(digest.source_names.get(source, source)) for source in sources)
+            names = dict.fromkeys(clean_text(digest.source_names.get(source, source)) for source in sources)
+            heading = f"{title}｜{'・'.join(names)}"
         items = tuple(_vulnerability(entry) if category == "security" else _listed(entry, digest) for entry in entries)
-        shown.append(Section(category, f"{title}｜{'・'.join(names)}", items, _notes(category, entries)))
+        shown.append(Section(category, heading, items, _notes(category, entries)))
     return tuple(shown)
 
 

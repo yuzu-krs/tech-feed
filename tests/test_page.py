@@ -27,7 +27,7 @@ FEED_URL = "https://example.com/feed.xml"
 PAGE_URL = "https://example.com/"
 SCORE_URL = "https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
 RECORD = "https://www.cve.org/CVERecord?id=CVE-2026-0001"
-TAGS = {"a", "article", "body", "button", "code", "div", "footer", "h1", "h2", "h3", "head", "header", "html",
+TAGS = {"a", "article", "body", "button", "code", "div", "footer", "h1", "h2", "h3", "h4", "nav", "head", "header", "html",
         "input", "li", "link", "main", "meta", "ol", "p", "script", "section", "span", "style", "title", "ul"}
 ATTRIBUTES = {"aria-hidden", "aria-label", "aria-labelledby", "aria-live", "charset", "class", "content",
               "data-copy", "href", "http-equiv", "id", "lang", "name", "readonly", "rel", "role", "title", "type",
@@ -336,12 +336,12 @@ def test_each_ranking_lists_five_places_and_news_names_its_publisher():
     # Discord escapes the underscore of a model name.
     assert "Text-to-Image総合ランキング（2026/12/04）" in markdown and "5\\. text\\_to\\_image 5" in markdown
 
-    # AI News reads "publisher: title" in every format, with the title as published.
-    assert "Zenn: Zenn の記事 &amp; &lt;更多&gt;" in description and "GIGAZINE: GIGAZINE の記事" in description
-    assert '<span class="source">Qiita</span>: Qiita の記事</a>' in page_html
+    # Each publisher heads its own list of linked titles.
+    assert "Zenn の記事 &amp; &lt;更多&gt;" in description and "GIGAZINE の記事" in description
+    assert '<h4>Qiita</h4><ul class="links">' in page_html
     assert (
-        "[Zenn: Zenn の記事 & \\<更多\\>](https://example.com/0)" in markdown
-        and "[GIGAZINE: GIGAZINE の記事](https://example.com/2)" in markdown
+        "[Zenn の記事 & \\<更多\\>](https://example.com/0)" in markdown
+        and "[GIGAZINE の記事](https://example.com/2)" in markdown
     )
     document = Document(page.render(digest, FEED_URL))
     assert document.errors == [] and document.stack == []
@@ -387,7 +387,7 @@ def test_a_translated_overview_reads_the_same_in_the_feed_the_page_and_discord()
     )
     assert (
         f"・[9.8]({SCORE_URL}) [CVE-2026-0001]({RECORD}){translated}（[CISA KEV 登録済み]({kev})、"
-        f"[GitHub Advisory]({advisory})）\n"
+        f"[GitHub Advisory]({advisory})）\n\n"
         f"・[9.8]({SCORE_URL}) [CVE-2026-0002](https://www.cve.org/CVERecord?id=CVE-2026-0002)：Example Gateway — "
         "RCE \\<in\\> the & gateway" in markdown
     )
@@ -504,11 +504,16 @@ def test_ai_news_lists_zenn_then_qiita_then_gigazine_newest_first():
         page.render(digest, FEED_URL).decode("utf-8"),
         "\n".join(render_chunks(digest)),
     )
+    assert rendered[0].count("<h4>Zenn</h4>") == 1
+    assert rendered[2].count("**Zenn**") == 1
+    for index, name in enumerate(("Zenn", "Qiita", "GIGAZINE")):
+        assert f'href="#media-{index}">{name}</a>' in rendered[1]
+        assert f'id="media-{index}"><h4>{name}</h4>' in rendered[1]
     order = ("Zennの新しい記事", "Zennの古い記事", "Qiitaの記事", "GIGAZINEの新しい記事")
     for output in rendered:
         positions = [output.index(name) for name in order]
         assert positions == sorted(positions), output[:300]
-        assert "Zenn・Qiita・GIGAZINE" in output  # the heading lists them in the same order
+        assert "Zenn: " not in output and "Qiita: " not in output
 
 
 class Shown(HTMLParser):
@@ -533,7 +538,7 @@ class Shown(HTMLParser):
         self.words = []
 
     def handle_starttag(self, tag, attrs):
-        if tag in {"h3", "p", "li"}:
+        if tag in {"h3", "h4", "p", "li"}:
             self._end_line()
         if tag == "h3":
             self.heading_spans = 0
@@ -570,7 +575,11 @@ def _spec(digest: Digest) -> tuple[list[str], str, list[tuple[str, str]]]:
     lines, closing, links = [], "", []
     for section in sections(digest):
         lines.append(section.heading)
+        previous = ""
         for item in section.items:
+            if item.publisher and item.publisher != previous:
+                lines.append(item.publisher)
+                previous = item.publisher
             lines.append(_squash("".join(piece.text for piece in item.line)))
             links += [(_squash(piece.text), piece.url) for piece in item.line if piece.url]
             if item.rows:
@@ -631,7 +640,7 @@ def test_the_feed_the_page_and_discord_show_the_same_lines_and_links_in_the_same
     lines, closing, links = _spec(digest)
     # Five sections, ranks written out, marks after a vulnerability, a bare one, and what closes them.
     assert [line for line in lines if line.startswith(("🤖", "🆕", "📊", "🔐", "🚀"))] == [
-        "🤖 AI News｜Zenn・Qiita・GIGAZINE", "🆕 New AI Models｜Qwen", "📊 AI Benchmark Daily｜LM Arena",
+        "🤖 AI News", "🆕 New AI Models｜Qwen", "📊 AI Benchmark Daily｜LM Arena",
         "🔐 Security News｜CVE", "🚀 Release News｜GitHub Changelog",
     ]
     assert "1. text 1" in lines and "5. text_to_image 5" in lines and "CVE-2026-0003" in lines

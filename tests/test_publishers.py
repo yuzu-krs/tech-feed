@@ -51,7 +51,7 @@ def test_discord_splits_whole_lines_and_counts_utf16():
     chunks = render_chunks(Digest(NOW.date(), NOW, entries, {"zenn": "Zenn"}))
     assert len(chunks) > 1
     assert all(message_length(chunk) <= 2000 for chunk in chunks)
-    assert sum("AI News｜Zenn" in chunk for chunk in chunks) == 1
+    assert sum("AI News**\n**Zenn" in chunk for chunk in chunks) == 1
     assert sum(chunk.count("https://zenn.dev/") for chunk in chunks) == 4
 
 
@@ -157,7 +157,7 @@ def test_a_sections_closing_note_moves_with_the_entry_above_it():
             # with the note, or because it did not fit in the first message at all. The first message
             # keeps the news and ends there: no heading is left without the lines that follow it.
             assert last == [heading, item, note]
-            assert chunks[0].split("\n")[-1].startswith("・[Qiita: ")
+            assert chunks[0].split("\n")[-1].startswith("・[")
             carried = carried or message_length(chunks[0] + f"\n\n{heading}\n{item}") <= 2000
         else:
             assert last[-2:] == [item, note]
@@ -216,4 +216,4 @@ def test_discord_keeps_the_title_when_an_article_url_exceeds_its_limit():
     entry = Entry("news", "zenn", "AI活用の手順", "https://zenn.dev/" + "a" * 2100, "n:long", NOW)
     chunk, = render_chunks(Digest(NOW.date(), NOW, (entry,), {"zenn": "Zenn"}))
     assert message_length(chunk) <= 2000
-    assert "・Zenn: AI活用の手順" in chunk
+    assert "・AI活用の手順" in chunk

@@ -94,12 +94,17 @@ def _blocks(section: Section, limit: int) -> list[str]:
     """Keep a ranking and a section's closing notes attached to their respective items."""
     notes = NOTE_SEPARATOR.join(map(_rich, section.notes))
     blocks = []
+    previous = ""
     for index, item in enumerate(section.items):
         suffix = f"\n{notes}" if notes and index == len(section.items) - 1 else ""
-        room = limit - message_length(suffix)
+        prefix = ""
+        if item.publisher and item.publisher != previous:
+            prefix = ("\n" if index else "") + f"**{_escape(item.publisher, 150)}**\n"
+            previous = item.publisher
+        room = limit - message_length(prefix + suffix)
         render = _ranking if item.rows else _line
-        blocks.append(render(item, room) + suffix)
-    if section.category == "benchmark" and message_length(joined := "\n".join(blocks)) <= limit:
+        blocks.append(prefix + render(item, room) + suffix)
+    if section.category == "benchmark" and message_length(joined := "\n\n".join(blocks)) <= limit:
         return [joined]
     return blocks
 
@@ -120,10 +125,10 @@ def render_chunks(digest: Digest) -> list[str]:
             limit -= message_length(f"{title}\n\n")
         for index, block in enumerate(_blocks(section, limit)):
             text = block if index else f"{header}\n{block}"
-            separator = "\n" if index else "\n\n"
+            separator = "\n" if index and section.category not in {"security", "benchmark"} else "\n\n"
             if message_length(message + separator + text) > MAX_MESSAGE_LENGTH:
                 chunks.append(message)
-                message = text
+                message = text.lstrip("\n")
             else:
                 message += separator + text
     if message != title:

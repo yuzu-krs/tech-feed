@@ -3,12 +3,13 @@
 import base64
 import hashlib
 from html import escape
+from itertools import groupby
 
 from src.collectors.security import credits
 from src.formatters.common import (
     FEED_DESCRIPTION,
     FEED_TITLE,
-    PUBLISHER_SEPARATOR,
+    PUBLISHERS,
     Item,
     Piece,
     Rich,
@@ -67,16 +68,10 @@ STYLE = """\
   --accent-soft: #e4efeb;
   --on-accent: #ffffff;
   --focus: #1d4ed8;
-  --news: #1d4ed8;
-  --news-soft: #eaf0fe;
-  --models: #6d28d9;
-  --models-soft: #f1ebfd;
   --benchmark: #0f766e;
   --benchmark-soft: #e3f3f0;
   --security: #b42318;
   --security-soft: #fdecea;
-  --releases: #475467;
-  --releases-soft: #eef0f3;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -89,16 +84,10 @@ STYLE = """\
     --accent-soft: #1f2e29;
     --on-accent: #0f110f;
     --focus: #8ab4ff;
-    --news: #8ab4ff;
-    --news-soft: #1a2436;
-    --models: #c4a5ff;
-    --models-soft: #251d3a;
     --benchmark: #6fd8c9;
     --benchmark-soft: #15302c;
     --security: #ff9b91;
     --security-soft: #3a1f1c;
-    --releases: #b8bfc9;
-    --releases-soft: #262a30;
   }
 }
 * { box-sizing: border-box; }
@@ -113,158 +102,81 @@ body {
 }
 a { color: var(--accent); text-underline-offset: 0.15em; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.wrap { max-width: 52rem; margin: 0 auto; padding: 0 1rem; }
-.masthead { padding: 2.5rem 0 1.75rem; border-bottom: 1px solid var(--line); }
-.eyebrow {
-  margin: 0;
-  color: var(--accent);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+.wrap { max-width: 73rem; margin: auto; padding: 0 1.5rem; }
+.masthead { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; padding: 1.3rem 0; border-bottom: 1px solid var(--line); }
+.masthead h1 { margin: 0; font-size: 1.8rem; letter-spacing: -0.05em; }
+.masthead h1::before { content: ""; display: inline-block; width: 0.75em; height: 0.75em; margin-right: 0.35em; border-radius: 50% 50% 50% 0; background: var(--accent); }
+.tagline { margin: 0; }
+.tagline, .footer { color: var(--muted); font-size: 0.85rem; }
+.subscribe { margin-left: auto; }
+.subscribe { min-width: 0; }
+.subscribe-row { display: flex; gap: 0.45rem; }
+.url { width: 17rem; min-width: 0; background: var(--card); color: var(--muted); }
+.url, .button { border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.6rem 0.75rem; font: inherit; font-size: 0.8rem; }
+.button { cursor: pointer; text-decoration: none; font-weight: 700; background: var(--accent); color: var(--on-accent); white-space: nowrap; }
+.secondary { background: var(--card); color: var(--accent); }
+.button:hover { filter: brightness(0.92); }
+.issues { display: flex; align-items: flex-start; gap: 2rem; padding: 2rem 0; }
+nav { position: sticky; top: 1rem; flex: 0 0 14rem; display: grid; gap: 0.35rem; }
+nav a { padding: 0.7rem; color: var(--ink); font-size: 0.94rem; font-weight: 600; text-decoration: none; border-radius: 0.5rem; }
+nav a:hover, .links a:hover { background: var(--accent-soft); color: var(--accent); }
+.issue { flex: 1; min-width: 0; }
+.issue-title, .section h3 { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0; line-height: 1.45; }
+.issue-title { font-size: clamp(1.1rem, 3vw, 1.55rem); letter-spacing: -0.02em; }
+.issue-meta, .origin { margin-left: auto; font-size: 0.86rem; font-weight: 500; color: var(--muted); }
+.section { margin-top: 2.5rem; scroll-margin-top: 1.5rem; }
+.section:first-child { margin-top: 1.5rem; }
+.section h3 { font-size: 1.25rem; margin-bottom: 0.8rem; }
+.publisher, .board, .vulns, .section > .links, .empty {
+  background: var(--card); border-radius: 0.85rem; border: 1px solid var(--line); overflow: hidden;
 }
-.masthead h1 {
-  margin: 0.1rem 0;
-  font-size: clamp(2rem, 6vw, 2.8rem);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+.publisher + .publisher { margin-top: 1.3rem; }
+.publisher { --brand: var(--muted); scroll-margin-top: 1rem; }
+.media-links { display: flex; gap: 0.2rem; flex-wrap: wrap; }
+.media-links a { font-size: 0.83rem; padding: 0.35rem 0.5rem; }
+.media-links a::before { content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; background: var(--brand); border-radius: 50%; margin-right: 0.4rem; }
+@media (min-width: 62.01rem) {
+  .media-links { display: grid; margin: -0.2rem 0 0.5rem 1.35rem; border-left: 1px solid var(--line); padding-left: 0.6rem; }
 }
-.tagline { margin: 0; font-size: 1.05rem; color: var(--muted); }
-.subscribe {
-  margin-top: 1.5rem;
-  padding: 1rem;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
+@media (max-width: 62rem) {
+  .media-links { order: 1; width: 100%; gap: 0.4rem; }
 }
-.subscribe-title { margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
-.subscribe-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.url {
-  flex: 1 1 15rem;
-  min-width: 0;
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  background: var(--bg);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 0.45rem;
-  font: 0.875rem/1.4 ui-monospace, Consolas, "SF Mono", Menlo, monospace;
+.zenn { --brand: #3185de; }
+.qiita { --brand: #53a52b; }
+.gigazine { --brand: #df7421; }
+.publisher h4 { margin: 0; padding: 0.8rem 1.25rem; font-size: 1.05rem; background: color-mix(in srgb, var(--brand) 9%, var(--card)); }
+.publisher h4::before { content: ""; display: inline-block; width: 0.3rem; height: 1em; margin-right: 0.6rem; background: var(--brand); border-radius: 0.2rem; vertical-align: -0.12em; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+li { overflow-wrap: anywhere; }
+li + li { border-top: 1px solid var(--line); }
+.links a { display: flex; align-items: center; gap: 1rem; justify-content: space-between; padding: 1rem 1.25rem; color: var(--ink); font-weight: 500; text-decoration: none; }
+.links a::after { content: "↗"; color: var(--muted); font-size: 0.95rem; }
+.boards { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.ranking-title { margin: 0; padding: 0.85rem 1rem; font-size: 0.92rem; font-weight: 700; background: var(--benchmark-soft); }
+.ranking-title a { color: var(--benchmark); }
+.ranking li { display: flex; gap: 0.6rem; padding: 0.75rem 1rem; font-size: 0.91rem; }
+.rank { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ranking li:first-child { font-weight: 700; }
+.vulns li, .empty { padding: 1.1rem 1.25rem; }
+.vuln-head { margin: 0; line-height: 1.85; }
+.vuln-name a { font-weight: 700; }
+.vuln-name a[href*="/cvss/"] { display: inline-block; padding: 0 0.5rem; margin-right: 0.35rem; background: var(--security-soft); color: var(--security); border-radius: 0.35rem; text-decoration: none; font-variant-numeric: tabular-nums; }
+.badge.kev { font-weight: 700; color: var(--security); }
+.credit { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+.footer { padding: 1rem 0 2rem; border-top: 1px solid var(--line); }
+@media (max-width: 62rem) {
+  .issues { display: block; padding-top: 1rem; }
+  nav { position: static; display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.5rem; }
+  nav a { border: 1px solid var(--line); background: var(--card); padding: 0.4rem 0.65rem; font-size: 0.82rem; }
 }
-.button {
-  display: inline-block;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--accent);
-  border-radius: 0.45rem;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-.button.secondary { background: transparent; color: var(--accent); }
-.button:hover { filter: brightness(1.1); }
-.issues { padding: 1.25rem 0 1.5rem; }
-.issue { background: var(--card); border: 1px solid var(--line); border-radius: 0.8rem; }
-.issue-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 1rem;
-  margin: 0;
-  padding: 1rem 1.25rem;
-  font-size: 1.05rem;
-  font-weight: 700;
-}
-.issue-meta { margin-left: auto; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
-.issue-body { padding: 0.25rem 1.25rem 1.25rem; border-top: 1px solid var(--line); }
-.empty {
-  margin: 0;
-  padding: 1.5rem 1.25rem;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 0.8rem;
-  color: var(--muted);
-}
-.section { margin-top: 1.4rem; }
-.section:first-child { margin-top: 0.75rem; }
-.section h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 0.6rem;
-  margin: 0 0 0.6rem;
-  padding: 0.35rem 0.75rem;
-  background: var(--c-soft);
-  border-left: 4px solid var(--c);
-  border-radius: 0 0.4rem 0.4rem 0;
-  font-size: 1rem;
-  line-height: 1.5;
-}
-.section h3 .icon { margin-right: 0.3rem; }
-.section h3 .origin { margin-left: auto; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
-.cat-news { --c: var(--news); --c-soft: var(--news-soft); }
-.cat-models { --c: var(--models); --c-soft: var(--models-soft); }
-.cat-benchmark { --c: var(--benchmark); --c-soft: var(--benchmark-soft); }
-.cat-security { --c: var(--security); --c-soft: var(--security-soft); }
-.cat-releases { --c: var(--releases); --c-soft: var(--releases-soft); }
-.links { list-style: none; margin: 0; padding: 0; }
-.links li { padding: 0.45rem 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
-.links li:last-child { border-bottom: 0; }
-.source { color: var(--muted); font-size: 0.85em; font-weight: 600; }
-.ranking-title { margin: 0 0 0.25rem; font-weight: 600; }
-.ranking { list-style: none; margin: 0; padding: 0; }
-.ranking li {
-  display: flex;
-  gap: 0.75rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px dashed var(--line);
-  overflow-wrap: anywhere;
-}
-.ranking li:last-child { border-bottom: 0; }
-.ranking + .ranking-title { margin-top: 1rem; }
-.ranking .rank {
-  flex: 0 0 2rem;
-  text-align: right;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-.vulns { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
-.vulns > li:not(.vuln) { padding: 0.2rem 0.25rem; overflow-wrap: anywhere; }
-.vuln { padding: 0.75rem 0.9rem; background: var(--bg); border: 1px solid var(--line); border-radius: 0.6rem; }
-.vuln p { margin: 0; }
-.vuln-head { overflow-wrap: anywhere; }
-.vuln-name a { color: var(--ink); font-weight: 700; }
-.vuln-name a:hover { color: var(--accent); }
-.vuln-head .badge { vertical-align: 0.05em; }
-.badge {
-  display: inline-block;
-  padding: 0.05rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  line-height: 1.6;
-  white-space: nowrap;
-  text-decoration: none;
-}
-.badge.kev { background: var(--ink); color: var(--card); }
-.credit { margin: 0.7rem 0 0; font-size: 0.8rem; color: var(--muted); }
-.footer {
-  padding: 1.25rem 0 3rem;
-  border-top: 1px solid var(--line);
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-.footer p { margin: 0.2rem 0; }
-@media (max-width: 40rem) {
-  .wrap { padding: 0 0.75rem; }
-  .masthead { padding-top: 1.75rem; }
-  .issue-title { padding: 0.9rem; }
-  .issue-meta { margin-left: 0; flex-basis: 100%; }
-  .issue-body { padding: 0.25rem 0.9rem 1rem; }
-  .vuln { padding: 0.65rem 0.75rem; }
+@media (max-width: 48rem) {
+  .wrap { padding: 0 0.9rem; }
+  .masthead { padding: 0.75rem 0; }
+  .subscribe { width: 100%; }
+  .url { flex: 1; }
+  .issue-meta, .origin { margin: 0; flex-basis: 100%; }
+  .links a, .vulns li, .publisher h4 { padding: 0.85rem 1rem; }
+  .section { margin-top: 2rem; }
 }
 """
 
@@ -301,15 +213,19 @@ def _marks(item: Item) -> str:
     return f"（{'、'.join(_piece(piece, NOREF) for piece in item.marks)}）" if item.marks else ""
 
 
-def _listed(item: Item, *, news: bool) -> str:
-    """A listed entry: one link, which in AI News opens with its publisher."""
-    text, url = item.line[0].text, item.line[0].url
-    publisher, separator, title = text.partition(PUBLISHER_SEPARATOR)
-    if news and separator:
-        text = f'<span class="source">{_text(publisher)}</span>{PUBLISHER_SEPARATOR}{_text(title)}'
-    else:
-        text = _text(text)
-    return f'<li><a href="{escape(url, quote=True)}" rel="noopener noreferrer">{text}</a></li>'
+def _listed(item: Item) -> str:
+    return f"<li>{_rich(item.line, NOREF)}</li>"
+
+
+def _news(section: Section) -> str:
+    groups = []
+    for publisher, articles in groupby(section.items, key=lambda item: item.publisher):
+        key = publisher.lower() if publisher in PUBLISHERS else "other"
+        groups.append(
+            f'<div class="publisher {key}" id="media-{len(groups)}"><h4>{_text(publisher)}</h4>'
+            + '<ul class="links">' + "".join(map(_listed, articles)) + "</ul></div>"
+        )
+    return "".join(groups)
 
 
 def _ranking(section: Section) -> str:
@@ -318,8 +234,8 @@ def _ranking(section: Section) -> str:
         rows = "".join(
             f'<li><span class="rank">{_text(rank)}</span> {_text(name)}</li>' for rank, name in item.rows
         )
-        parts.append(f'<p class="ranking-title">{_rich(item.line)}</p><ol class="ranking">{rows}</ol>')
-    return "".join(parts)
+        parts.append(f'<div class="board"><p class="ranking-title">{_rich(item.line)}</p><ol class="ranking">{rows}</ol></div>')
+    return '<div class="boards">' + "".join(parts) + "</div>"
 
 
 def _vulnerability(item: Item) -> str:
@@ -328,7 +244,7 @@ def _vulnerability(item: Item) -> str:
     One with neither an overview nor a record behind it is a bare link.
     """
     if len(item.line) == 1 and not item.marks:
-        return _listed(item, news=False)
+        return _listed(item)
     head = f'<span class="vuln-name">{_rich(item.line, NOREF)}</span>'
     return f'<li class="vuln"><p class="vuln-head">{head}{_marks(item)}</p></li>'
 
@@ -339,12 +255,14 @@ def _section(section: Section, day: str) -> str:
     identifier = f"{day}-{section.category}"
     if section.items and section.items[0].rows:
         body = _ranking(section)
+    elif section.category == "news":
+        body = _news(section)
     elif section.category == "security":
         # One entry per vulnerability: "score CVE ID：overview（records）", a KEV registration shown as a pill.
         body = '<ul class="vulns">' + "".join(_vulnerability(item) for item in section.items) + "</ul>"
     else:
         body = '<ul class="links">' + "".join(
-            _listed(item, news=section.category == "news") for item in section.items
+            _listed(item) for item in section.items
         ) + "</ul>"
     parts = [
         f'<section class="section cat-{section.category}" aria-labelledby="{identifier}">',
@@ -358,7 +276,7 @@ def _section(section: Section, day: str) -> str:
         ),
         "</section>",
     ]
-    return "".join(parts)
+    return '<div class="boards">' + "".join(parts) + "</div>"
 
 
 def _issue(digest: Digest) -> str:
@@ -370,8 +288,20 @@ def _issue(digest: Digest) -> str:
     body = "".join(_section(section, digest.day.isoformat()) for section in listed) or (
         f'<p class="empty">{NOTHING_LISTED}</p>'
     )
+    jumps = []
+    for section in listed:
+        title = _text(section.heading.split("｜")[0])
+        jumps.append(f'<a href="#{digest.day.isoformat()}-{section.category}">{title}</a>')
+        if section.category == "news":
+            publishers = dict.fromkeys(item.publisher for item in section.items)
+            links = "".join(
+                f'<a class="{name.lower() if name in PUBLISHERS else "other"}" href="#media-{index}">{_text(name)}</a>'
+                for index, name in enumerate(publishers)
+            )
+            jumps.append(f'<div class="media-links">{links}</div>')
+    navigation = f'<nav aria-label="カテゴリ">{"".join(jumps)}</nav>' if len(jumps) > 1 else ""
     return (
-        f'<article class="issue" id="{digest.day.isoformat()}" aria-labelledby="issue-title">'
+        f'{navigation}<article class="issue" id="{digest.day.isoformat()}" aria-labelledby="issue-title">'
         f'<h2 class="issue-title" id="issue-title">{_text(daily_title(digest))}'
         f'<span class="issue-meta">{WEEKDAYS[digest.day.weekday()]}曜日・{count}件</span></h2>'
         f'<div class="issue-body">{body}</div></article>'
@@ -405,11 +335,9 @@ def render(issue: Digest | None, feed_url: str) -> bytes:
         f"<style>{STYLE}</style>\n</head>\n"
         '<body>\n<div class="wrap">\n'
         '<header class="masthead">\n'
-        '<p class="eyebrow">日次リンク集</p>\n'
         f"<h1>{_text(FEED_TITLE)}</h1>\n"
         f'<p class="tagline">{_text(FEED_DESCRIPTION)}</p>\n'
-        '<div class="subscribe" role="group" aria-labelledby="subscribe-title">\n'
-        '<p class="subscribe-title" id="subscribe-title">RSS購読用URL</p>\n'
+        '<div class="subscribe" role="group" aria-label="RSS購読">\n'
         '<div class="subscribe-row">\n'
         f'<input class="url" id="feed-url" type="text" readonly aria-label="RSS購読用URL" value="{url}">\n'
         f'<button class="button" type="button" data-copy="{url}" aria-live="polite">URLをコピー</button>\n'
