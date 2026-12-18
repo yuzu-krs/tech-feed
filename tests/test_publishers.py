@@ -128,7 +128,7 @@ def test_discord_names_the_day_once_and_fills_each_message_before_the_next_one_s
             assert f"{rank}\\. Model {name} {rank}" in benchmark
     assert "CC BY 4.0" in benchmark
     assert joined.count("https://qiita.com/") == 10 and joined.count("CVERecord?id=") == 20
-    assert joined.count("9.8 · CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H") == 20
+    assert joined.count("・[9.8](https://www.first.org/cvss/calculator/3.1#") == 20
     assert "Example CNA" not in joined
 
 
@@ -192,7 +192,7 @@ def test_discord_loses_no_line_however_full_a_message_gets():
         joined = "\n".join(chunks)
         assert all(joined.count(heading) == 1 for heading in headings)
         article_links = [piece.url for section in sections(digest) for item in section.items
-                         if not item.rows for piece in item.line if piece.url]
+                         if not item.rows for piece in item.line if piece.url and "/cvss/calculator/" not in piece.url]
         positions = [joined.index(url + ")") for url in article_links]
         assert positions == sorted(positions)
         assert all(joined.count(url + ")") == 1 for url in article_links)

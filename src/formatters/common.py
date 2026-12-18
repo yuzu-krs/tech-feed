@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 from src.collectors.security import advisory, concise, credits, cvss_matches
 from src.models import Benchmark, Digest, Entry, Leaderboard
@@ -142,12 +142,13 @@ Rich = tuple[Piece, ...]
 
 @dataclass(frozen=True)
 class Vulnerability:
-    """How a vulnerability reads: "CVE ID：overview", then what stands after it in brackets."""
+    """A vulnerability with a linked score, identifier, overview, and record links."""
 
     identifier: str
     url: str
     overview: str = ""
     marks: tuple[Piece, ...] = ()
+    score: Piece | None = None
 
 
 def facts(entry: Entry) -> Vulnerability:
@@ -156,7 +157,7 @@ def facts(entry: Entry) -> Vulnerability:
     The overview is the source's own concise statement, in Japanese when the
     source wrote it in Japanese or Gemini translated it. It names a product
     only when the source did. The marks are the records behind the
-    vulnerability, including the published CVSS score and vector when both are available.
+    vulnerability, and the score links to its full published vector when both are available.
     """
     state = advisory(entry)
     identifier = clean_text(state.identifier or entry.title)
@@ -174,10 +175,17 @@ def facts(entry: Entry) -> Vulnerability:
         for label, url, mark in ((KEV_LABEL, state.kev_url, "kev"), (ADVISORY_LABEL, state.advisory_url, ""))
         if state.identifier and url and url != entry.url and safe_url(url)
     )
+    score = None
     if cvss_matches(state.cvss, state.cvss_vector):
-        marks = (Piece(f"{state.cvss / 10:.1f} · {state.cvss_vector}"), *marks)
+        vector = state.cvss_vector
+        if vector.startswith("CVSS:"):
+            version = vector.split("/", 1)[0].removeprefix("CVSS:")
+            calculator = f"https://www.first.org/cvss/calculator/{version}#{vector}"
+        else:
+            calculator = f"https://nvd.nist.gov/vuln-metrics/cvss/v2-calculator?vector={quote(vector, safe='')}"
+        score = Piece(f"{state.cvss / 10:.1f}", calculator)
     url = state.record if state.identifier and safe_url(state.record) else entry.url
-    return Vulnerability(identifier, url, overview, tuple(marks))
+    return Vulnerability(identifier, url, overview, tuple(marks), score)
 
 
 @dataclass(frozen=True)
@@ -217,11 +225,12 @@ def _listed(entry: Entry, digest: Digest) -> Item:
 
 
 def _vulnerability(entry: Entry) -> Item:
-    """A vulnerability as "CVE ID：overview", with its rating and records in brackets after it."""
+    """A vulnerability as "score CVE ID：overview", with records in brackets after it."""
     item = facts(entry)
-    if not item.overview and not item.marks:
+    if not item.overview and not item.marks and not item.score:
         return Item((Piece(clean_text(entry.title), entry.url),))
-    line = (Piece(item.identifier, item.url), *((Piece(f"：{item.overview}"),) if item.overview else ()))
+    prefix = (item.score, Piece(" ")) if item.score else ()
+    line = (*prefix, Piece(item.identifier, item.url), *((Piece(f"：{item.overview}"),) if item.overview else ()))
     return Item(line, item.marks)
 
 

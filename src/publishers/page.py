@@ -340,7 +340,7 @@ def _section(section: Section, day: str) -> str:
     if section.items and section.items[0].rows:
         body = _ranking(section)
     elif section.category == "security":
-        # One entry per vulnerability: "CVE ID：overview（records）", a KEV registration shown as a pill.
+        # One entry per vulnerability: "score CVE ID：overview（records）", a KEV registration shown as a pill.
         body = '<ul class="vulns">' + "".join(_vulnerability(item) for item in section.items) + "</ul>"
     else:
         body = '<ul class="links">' + "".join(

@@ -67,14 +67,16 @@ def _line(item: Item, limit: int) -> str:
     """Fit an article, reserving room for its link and complete security marks."""
     marks = MARK_SEPARATOR.join(map(_piece, item.marks))
     tail = f"（{marks}）" if marks else ""
-    first, *details = item.line
-    room = limit - message_length(f"・{tail}")
+    link_index = max(index for index, piece in enumerate(item.line) if piece.url)
+    prefix = _rich(item.line[:link_index])
+    first, *details = item.line[link_index:]
+    room = limit - message_length(f"・{prefix}{tail}")
     link = _piece(first, room)
     if not link:
         _LOGGER.warning("discord_link_too_long")
         link = _escape(first.text, room)
     overview = _escape("".join(piece.text for piece in details), room - message_length(link))
-    return f"・{link}{overview}{tail}"
+    return f"・{prefix}{link}{overview}{tail}"
 
 
 def _ranking(item: Item, limit: int) -> str:
