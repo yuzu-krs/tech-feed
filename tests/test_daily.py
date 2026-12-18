@@ -40,7 +40,7 @@ def test_news_scope_is_limited_to_three_publishers():
     news_sources = [value for value in config.sources if value.category == "news"]
     assert {value.name for value in news_sources} == {"Zenn", "Qiita", "GIGAZINE"}
     assert len([value for value in news_sources if value.kind == "zenn"]) == 38
-    assert config.settings["max_items"]["news"] is None
+    assert config.settings["max_items"]["news"] == {"Zenn": 15, "Qiita": 8, "GIGAZINE": 3}
 
 
 def _article(index: int, source: str = "qiita", key: str = "") -> Entry:
@@ -56,14 +56,26 @@ def test_ai_news_keeps_a_place_for_every_publisher_that_has_an_article():
     chosen = _choose(config, state.new_state(), {"news": candidates}, set(), [], NOW)
 
     news = [entry for entry in chosen if entry.category == "news"]
-    assert len(news) == 22
-    # Every relevant article is kept even when one publisher has more.
+    assert len(news) == 10
+    # Each publisher keeps its own quota, even when others have fewer articles.
     assert {_article(0, "zenn_1", "z"), _article(0, "gigazine", "g")} <= set(news)
-    assert [entry.key for entry in news] == [*(f"item:{n}" for n in range(20, 0, -1)), "item:z", "item:g"]
+    assert [entry.key for entry in news] == [*(f"item:{n}" for n in range(20, 12, -1)), "item:z", "item:g"]
     # Shown newest first within its publisher, the oldest articles still read where the section lists them.
     section, = (section for section in sections(Digest(NOW.date(), NOW, chosen, {s.id: s.name for s in config.sources})) if section.category == "news")
     assert section.heading == "🤖 AI News"
-    assert [item.publisher[:4] for item in section.items] == ["Zenn", *(["Qiit"] * 20), "GIGA"]
+    assert [item.publisher[:4] for item in section.items] == ["Zenn", *(["Qiit"] * 8), "GIGA"]
+
+
+def test_ai_news_selects_26_articles_with_the_requested_publisher_quotas():
+    config = load_config(ROOT / "config")
+    candidates = [
+        _article(index, source, f"{source}-{index}")
+        for source in ("zenn_1", "qiita", "gigazine")
+        for index in range(20)
+    ]
+    chosen = _choose(config, state.new_state(), {"news": candidates}, set(), [], NOW)
+    assert len(chosen) == 26
+    assert [sum(e.source == source for e in chosen) for source in ("zenn_1", "qiita", "gigazine")] == [15, 8, 3]
 
 
 def test_ai_news_filters_unrelated_titles_and_balances_relevant_articles():
@@ -137,7 +149,7 @@ def test_model_precedence_and_limit_do_not_carry_over():
     }
     chosen = _choose(config, run, candidates, set(), [], NOW)
     assert model in chosen and tutorial in chosen and release_coverage not in chosen
-    assert [value for value in chosen if value.category == "news"] == [tutorial, *reversed(entries)]
+    assert [value for value in chosen if value.category == "news"] == [tutorial, *reversed(entries[-7:])]
     assert _choose(config, run, candidates, set(), [], NOW + timedelta(days=1)) == ()
 
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from unicodedata import normalize
 from urllib.parse import urlsplit
@@ -267,6 +267,19 @@ def relevant_entries(entries: Sequence[Entry], limit: int | None = None) -> list
     ranked = sorted(relevant, key=lambda entry: _relevance(entry.title), reverse=True)
     kept = {entry.key for entry in ranked[:limit]}
     return [entry for entry in relevant if entry.key in kept]
+
+
+def select_by_publisher(
+    entries: Sequence[Entry], publishers: Mapping[str, str], limits: Mapping[str, int],
+) -> list[Entry]:
+    selected = {
+        entry.key
+        for publisher, limit in limits.items()
+        for entry in relevant_entries(
+            [entry for entry in entries if publishers.get(entry.source) == publisher], limit
+        )
+    }
+    return [entry for entry in entries if entry.key in selected]
 
 
 def references_model_release(entry: Entry, model_entries: list[Entry]) -> bool:

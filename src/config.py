@@ -58,7 +58,11 @@ def load_config(directory: Path) -> Config:
     limits = settings.get("max_items", {})
     for category in CATEGORIES:
         limit = limits.get(category)
-        if category == "news" and limit is None:
+        if category == "news":
+            if not isinstance(limit, dict) or set(limit) != {"Zenn", "Qiita", "GIGAZINE"} or any(
+                type(count) is not int or count < 1 for count in limit.values()
+            ):
+                raise ValueError("max_items.news requires a positive limit for each publisher")
             continue
         if type(limit) is not int or limit < 1:
             raise ValueError(f"invalid max_items for {category}")

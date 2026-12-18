@@ -2,7 +2,10 @@ feed_url: https://yuzu-krs.github.io/tech-feed/feed.xml
 timezone: Asia/Tokyo
 retention_days: 30
 max_items:
-  news: null
+  news:
+    Zenn: 15
+    Qiita: 8
+    GIGAZINE: 3
   models: 8
   benchmark: 5
   security: 10

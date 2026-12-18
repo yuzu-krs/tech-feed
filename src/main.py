@@ -181,7 +181,9 @@ def _choose(
                 selected.append(entry)
                 count += 1
         if category == "news":
-            listed = news.relevant_entries(listed, limits["news"])
+            listed = news.select_by_publisher(
+                listed, {source.id: source.name for source in config.sources}, limits["news"],
+            )
             selected.extend(listed)
             count = len(listed)
         _log("category_selected", category=category, candidates=len(entries), selected=count)
