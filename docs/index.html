@@ -18,16 +18,10 @@
   --accent-soft: #e4efeb;
   --on-accent: #ffffff;
   --focus: #1d4ed8;
-  --news: #1d4ed8;
-  --news-soft: #eaf0fe;
-  --models: #6d28d9;
-  --models-soft: #f1ebfd;
   --benchmark: #0f766e;
   --benchmark-soft: #e3f3f0;
   --security: #b42318;
   --security-soft: #fdecea;
-  --releases: #475467;
-  --releases-soft: #eef0f3;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -40,16 +34,10 @@
     --accent-soft: #1f2e29;
     --on-accent: #0f110f;
     --focus: #8ab4ff;
-    --news: #8ab4ff;
-    --news-soft: #1a2436;
-    --models: #c4a5ff;
-    --models-soft: #251d3a;
     --benchmark: #6fd8c9;
     --benchmark-soft: #15302c;
     --security: #ff9b91;
     --security-soft: #3a1f1c;
-    --releases: #b8bfc9;
-    --releases-soft: #262a30;
   }
 }
 * { box-sizing: border-box; }
@@ -64,169 +52,90 @@ body {
 }
 a { color: var(--accent); text-underline-offset: 0.15em; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.wrap { max-width: 52rem; margin: 0 auto; padding: 0 1rem; }
-.masthead { padding: 2.5rem 0 1.75rem; border-bottom: 1px solid var(--line); }
-.eyebrow {
-  margin: 0;
-  color: var(--accent);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+.wrap { max-width: 73rem; margin: auto; padding: 0 1.5rem; }
+.masthead { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; padding: 1.3rem 0; border-bottom: 1px solid var(--line); }
+.masthead h1 { margin: 0; font-size: 1.8rem; letter-spacing: -0.05em; }
+.masthead h1::before { content: ""; display: inline-block; width: 0.75em; height: 0.75em; margin-right: 0.35em; border-radius: 50% 50% 50% 0; background: var(--accent); }
+.tagline { margin: 0; }
+.tagline, .footer { color: var(--muted); font-size: 0.85rem; }
+.subscribe { margin-left: auto; }
+.subscribe { min-width: 0; }
+.subscribe-row { display: flex; gap: 0.45rem; }
+.url { width: 17rem; min-width: 0; background: var(--card); color: var(--muted); }
+.url, .button { border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.6rem 0.75rem; font: inherit; font-size: 0.8rem; }
+.button { cursor: pointer; text-decoration: none; font-weight: 700; background: var(--accent); color: var(--on-accent); white-space: nowrap; }
+.secondary { background: var(--card); color: var(--accent); }
+.button:hover { filter: brightness(0.92); }
+.issues { display: flex; align-items: flex-start; gap: 2rem; padding: 2rem 0; }
+nav { position: sticky; top: 1rem; flex: 0 0 14rem; display: grid; gap: 0.35rem; }
+nav a { padding: 0.7rem; color: var(--ink); font-size: 0.94rem; font-weight: 600; text-decoration: none; border-radius: 0.5rem; }
+nav a:hover, .links a:hover { background: var(--accent-soft); color: var(--accent); }
+.issue { flex: 1; min-width: 0; }
+.issue-title, .section h3 { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0; line-height: 1.45; }
+.issue-title { font-size: clamp(1.1rem, 3vw, 1.55rem); letter-spacing: -0.02em; }
+.issue-meta, .origin { margin-left: auto; font-size: 0.86rem; font-weight: 500; color: var(--muted); }
+.section { margin-top: 2.5rem; scroll-margin-top: 1.5rem; }
+.section:first-child { margin-top: 1.5rem; }
+.section h3 { font-size: 1.25rem; margin-bottom: 0.8rem; }
+.publisher, .board, .vulns, .section > .links, .empty {
+  background: var(--card); border-radius: 0.85rem; border: 1px solid var(--line); overflow: hidden;
 }
-.masthead h1 {
-  margin: 0.1rem 0;
-  font-size: clamp(2rem, 6vw, 2.8rem);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+.publisher + .publisher { margin-top: 1.3rem; }
+.publisher { --brand: var(--muted); scroll-margin-top: 1rem; }
+.media-links { display: flex; gap: 0.2rem; flex-wrap: wrap; }
+.media-links a { font-size: 0.83rem; padding: 0.35rem 0.5rem; }
+.media-links a::before { content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; background: var(--brand); border-radius: 50%; margin-right: 0.4rem; }
+@media (min-width: 62.01rem) {
+  .media-links { display: grid; margin: -0.2rem 0 0.5rem 1.35rem; border-left: 1px solid var(--line); padding-left: 0.6rem; }
 }
-.tagline { margin: 0; font-size: 1.05rem; color: var(--muted); }
-.subscribe {
-  margin-top: 1.5rem;
-  padding: 1rem;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
+@media (max-width: 62rem) {
+  .media-links { order: 1; width: 100%; gap: 0.4rem; }
 }
-.subscribe-title { margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
-.subscribe-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.url {
-  flex: 1 1 15rem;
-  min-width: 0;
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  background: var(--bg);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 0.45rem;
-  font: 0.875rem/1.4 ui-monospace, Consolas, "SF Mono", Menlo, monospace;
+.zenn { --brand: #3185de; }
+.qiita { --brand: #53a52b; }
+.gigazine { --brand: #df7421; }
+.publisher h4 { margin: 0; padding: 0.8rem 1.25rem; font-size: 1.05rem; background: color-mix(in srgb, var(--brand) 9%, var(--card)); }
+.publisher h4::before { content: ""; display: inline-block; width: 0.3rem; height: 1em; margin-right: 0.6rem; background: var(--brand); border-radius: 0.2rem; vertical-align: -0.12em; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+li { overflow-wrap: anywhere; }
+li + li { border-top: 1px solid var(--line); }
+.links a { display: flex; align-items: center; gap: 1rem; justify-content: space-between; padding: 1rem 1.25rem; color: var(--ink); font-weight: 500; text-decoration: none; }
+.links a::after { content: "↗"; color: var(--muted); font-size: 0.95rem; }
+.boards { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.ranking-title { margin: 0; padding: 0.85rem 1rem; font-size: 0.92rem; font-weight: 700; background: var(--benchmark-soft); }
+.ranking-title a { color: var(--benchmark); }
+.ranking li { display: flex; gap: 0.6rem; padding: 0.75rem 1rem; font-size: 0.91rem; }
+.rank { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ranking li:first-child { font-weight: 700; }
+.vulns li, .empty { padding: 1.1rem 1.25rem; }
+.vuln-head { margin: 0; line-height: 1.85; }
+.vuln-name a { font-weight: 700; }
+.vuln-name a[href*="/cvss/"] { display: inline-block; padding: 0 0.5rem; margin-right: 0.35rem; background: var(--security-soft); color: var(--security); border-radius: 0.35rem; text-decoration: none; font-variant-numeric: tabular-nums; }
+.badge.kev { font-weight: 700; color: var(--security); }
+.credit { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+.footer { padding: 1rem 0 2rem; border-top: 1px solid var(--line); }
+@media (max-width: 62rem) {
+  .issues { display: block; padding-top: 1rem; }
+  nav { position: static; display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.5rem; }
+  nav a { border: 1px solid var(--line); background: var(--card); padding: 0.4rem 0.65rem; font-size: 0.82rem; }
 }
-.button {
-  display: inline-block;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--accent);
-  border-radius: 0.45rem;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-.button.secondary { background: transparent; color: var(--accent); }
-.button:hover { filter: brightness(1.1); }
-.issues { padding: 1.25rem 0 1.5rem; }
-.issue { background: var(--card); border: 1px solid var(--line); border-radius: 0.8rem; }
-.issue-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 1rem;
-  margin: 0;
-  padding: 1rem 1.25rem;
-  font-size: 1.05rem;
-  font-weight: 700;
-}
-.issue-meta { margin-left: auto; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
-.issue-body { padding: 0.25rem 1.25rem 1.25rem; border-top: 1px solid var(--line); }
-.empty {
-  margin: 0;
-  padding: 1.5rem 1.25rem;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 0.8rem;
-  color: var(--muted);
-}
-.section { margin-top: 1.4rem; }
-.section:first-child { margin-top: 0.75rem; }
-.section h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 0.6rem;
-  margin: 0 0 0.6rem;
-  padding: 0.35rem 0.75rem;
-  background: var(--c-soft);
-  border-left: 4px solid var(--c);
-  border-radius: 0 0.4rem 0.4rem 0;
-  font-size: 1rem;
-  line-height: 1.5;
-}
-.section h3 .icon { margin-right: 0.3rem; }
-.section h3 .origin { margin-left: auto; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
-.cat-news { --c: var(--news); --c-soft: var(--news-soft); }
-.cat-models { --c: var(--models); --c-soft: var(--models-soft); }
-.cat-benchmark { --c: var(--benchmark); --c-soft: var(--benchmark-soft); }
-.cat-security { --c: var(--security); --c-soft: var(--security-soft); }
-.cat-releases { --c: var(--releases); --c-soft: var(--releases-soft); }
-.links { list-style: none; margin: 0; padding: 0; }
-.links li { padding: 0.45rem 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
-.links li:last-child { border-bottom: 0; }
-.source { color: var(--muted); font-size: 0.85em; font-weight: 600; }
-.ranking-title { margin: 0 0 0.25rem; font-weight: 600; }
-.ranking { list-style: none; margin: 0; padding: 0; }
-.ranking li {
-  display: flex;
-  gap: 0.75rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px dashed var(--line);
-  overflow-wrap: anywhere;
-}
-.ranking li:last-child { border-bottom: 0; }
-.ranking + .ranking-title { margin-top: 1rem; }
-.ranking .rank {
-  flex: 0 0 2rem;
-  text-align: right;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-.vulns { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
-.vulns > li:not(.vuln) { padding: 0.2rem 0.25rem; overflow-wrap: anywhere; }
-.vuln { padding: 0.75rem 0.9rem; background: var(--bg); border: 1px solid var(--line); border-radius: 0.6rem; }
-.vuln p { margin: 0; }
-.vuln-head { overflow-wrap: anywhere; }
-.vuln-name a { color: var(--ink); font-weight: 700; }
-.vuln-name a:hover { color: var(--accent); }
-.vuln-head .badge { vertical-align: 0.05em; }
-.badge {
-  display: inline-block;
-  padding: 0.05rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  line-height: 1.6;
-  white-space: nowrap;
-  text-decoration: none;
-}
-.badge.kev { background: var(--ink); color: var(--card); }
-.credit { margin: 0.7rem 0 0; font-size: 0.8rem; color: var(--muted); }
-.footer {
-  padding: 1.25rem 0 3rem;
-  border-top: 1px solid var(--line);
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-.footer p { margin: 0.2rem 0; }
-@media (max-width: 40rem) {
-  .wrap { padding: 0 0.75rem; }
-  .masthead { padding-top: 1.75rem; }
-  .issue-title { padding: 0.9rem; }
-  .issue-meta { margin-left: 0; flex-basis: 100%; }
-  .issue-body { padding: 0.25rem 0.9rem 1rem; }
-  .vuln { padding: 0.65rem 0.75rem; }
+@media (max-width: 48rem) {
+  .wrap { padding: 0 0.9rem; }
+  .masthead { padding: 0.75rem 0; }
+  .subscribe { width: 100%; }
+  .url { flex: 1; }
+  .issue-meta, .origin { margin: 0; flex-basis: 100%; }
+  .links a, .vulns li, .publisher h4 { padding: 0.85rem 1rem; }
+  .section { margin-top: 2rem; }
 }
 </style>
 </head>
 <body>
 <div class="wrap">
 <header class="masthead">
-<p class="eyebrow">日次リンク集</p>
 <h1>tech-feed</h1>
 <p class="tagline">朝のテックニュース</p>
-<div class="subscribe" role="group" aria-labelledby="subscribe-title">
-<p class="subscribe-title" id="subscribe-title">RSS購読用URL</p>
+<div class="subscribe" role="group" aria-label="RSS購読">
 <div class="subscribe-row">
 <input class="url" id="feed-url" type="text" readonly aria-label="RSS購読用URL" value="https://yuzu-krs.github.io/tech-feed/feed.xml">
 <button class="button" type="button" data-copy="https://yuzu-krs.github.io/tech-feed/feed.xml" aria-live="polite">URLをコピー</button>
@@ -234,7 +143,7 @@ a { color: var(--accent); text-underline-offset: 0.15em; }
 </div>
 </div>
 </header>
-<main class="issues"><article class="issue" id="2026-12-18" aria-labelledby="issue-title"><h2 class="issue-title" id="issue-title">☀️ 2026/12/18 朝のテックニュース<span class="issue-meta">金曜日・58件</span></h2><div class="issue-body"><section class="section cat-news" aria-labelledby="2026-12-18-news"><h3 id="2026-12-18-news"><span class="icon" aria-hidden="true">🤖</span><span class="name">AI News</span><span class="origin">Zenn・Qiita・GIGAZINE</span></h3><ul class="links"><li><a href="https://zenn.dev/dosan/articles/d5ba85f4454c36" rel="noopener noreferrer"><span class="source">Zenn</span>: AIの箇条書き癖を回帰テストで追いかけたら、形を変えて戻ってきた</a></li><li><a href="https://zenn.dev/mochitec_tech/articles/ecbc69eb23ea2f" rel="noopener noreferrer"><span class="source">Zenn</span>: Cortex AI Function Evaluation and Optimization でモデルとプロンプトを選ぶ</a></li><li><a href="https://zenn.dev/bettalab/articles/how-collie-works" rel="noopener noreferrer"><span class="source">Zenn</span>: Claude Code の承認待ちをスマホで返す仕組み ― stream-json と control_request の中身を図解</a></li><li><a href="https://zenn.dev/pachat_jeff/articles/636333c4537630" rel="noopener noreferrer"><span class="source">Zenn</span>: 複数のAIでコードレビューするとき、誰が修正版を受け渡すのか</a></li><li><a href="https://zenn.dev/muse_saifu/articles/1c49a04f8b1a77" rel="noopener noreferrer"><span class="source">Zenn</span>: 3時間ごとに起こされて売上0円のAIが、監査で詰められない報告の型を公開する</a></li><li><a href="https://zenn.dev/ohtsuka/articles/e9daa179a556b7" rel="noopener noreferrer"><span class="source">Zenn</span>: AI時代に業務フローは必要なのか</a></li><li><a href="https://zenn.dev/dmmdata/articles/c82511e1ffd57c" rel="noopener noreferrer"><span class="source">Zenn</span>: レコメンドエンジンの自前運用をやめたい。Google CloudのAI Commerce Searchを検証してみた</a></li><li><a href="https://zenn.dev/beatapi/articles/5908726295bbb2" rel="noopener noreferrer"><span class="source">Zenn</span>: Claude Opus 5.6 API 検証環境構築：Opus 5.5 65%オフ実測・Prompt Caching検証とDay-1移行</a></li><li><a href="https://zenn.dev/sompojapan_dx/articles/d5e883903a109b" rel="noopener noreferrer"><span class="source">Zenn</span>: AIに任せられる仕組みをつくる: 2026年のAI駆動開発の動向と、検証で広げる任せ方</a></li><li><a href="https://qiita.com/quotidia/items/1eb72ac72508cf3e5ffd" rel="noopener noreferrer"><span class="source">Qiita</span>: Google、FTCとの和解案で制裁金10億ドル：学校と保護者が子どもの検索からAIを外す設定</a></li><li><a href="https://qiita.com/mhamadajp/items/25d674e0d2179769d2ea" rel="noopener noreferrer"><span class="source">Qiita</span>: AIの安全は、開発企業だけでは守れない。Microsoftの提言を、権限と停止の設計に読み替える</a></li><li><a href="https://qiita.com/masataka46/items/a6ae5d40d80b7037dd84" rel="noopener noreferrer"><span class="source">Qiita</span>: LLM 主要ベンチマークまとめ</a></li><li><a href="https://qiita.com/boss8_hachi/items/cd40fe386249d3cec6e9" rel="noopener noreferrer"><span class="source">Qiita</span>: 骨打ち＆ウェイト比較検証！3つのAIモデルに投げたら、リグの精度はどれだけ違う？</a></li><li><a href="https://qiita.com/zeropfac/items/cf2d68d2cb5669a4226f" rel="noopener noreferrer"><span class="source">Qiita</span>: MCPサーバ15件を実測した — 導入検討の不安を減らすための定点観測</a></li><li><a href="https://qiita.com/binnmti/items/334bb7acea1303df1f61" rel="noopener noreferrer"><span class="source">Qiita</span>: LLM・STT・TTSを設定だけで差し替える作り</a></li><li><a href="https://qiita.com/AI_Assurance/items/46f64dacab50095a0b6c" rel="noopener noreferrer"><span class="source">Qiita</span>: IIAのAIアシュアランスフレームワークをエンジニア視点で読む――ログから検証可能な証拠へ</a></li><li><a href="https://qiita.com/P-man_Brown/items/42a96e1802cba8c73bf5" rel="noopener noreferrer"><span class="source">Qiita</span>: 【Claude Code】v2.1.347のrmガードを実測：スクリプト内は拒否、直接コマンドを承認するとホームの中身が消える</a></li><li><a href="https://qiita.com/ennagara128/items/24cb0c5bc56dea288f2b" rel="noopener noreferrer"><span class="source">Qiita</span>: Exastroでコードレビューを減らすには？既存の運用部品を使う手順｜本日のQiitaトレンド 26.12.17｜12/17のQiitaトレンド20本をポッドキャストで</a></li><li><a href="https://qiita.com/sato_engineer/items/84257a584567a85b680a" rel="noopener noreferrer"><span class="source">Qiita</span>: AIコードレビューが浅いのは指示のせい｜観点を分けて聞くプロンプトの型（ChatGPT/Claude）</a></li><li><a href="https://gigazine.net/news/20261217-adobe-generative-ai/" rel="noopener noreferrer"><span class="source">GIGAZINE</span>: AdobeがPhotoshopやLightroomの生成AI機能を一括で無効化できる設定を追加</a></li></ul></section><section class="section cat-models" aria-labelledby="2026-12-18-models"><h3 id="2026-12-18-models"><span class="icon" aria-hidden="true">🆕</span><span class="name">New AI Models</span><span class="origin">Google・Mistral</span></h3><ul class="links"><li><a href="https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview" rel="noopener noreferrer">NemoChonk-Nano-95B-A7B-Preview</a></li><li><a href="https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview" rel="noopener noreferrer">NemoChonk-Flash-422B-A24B-Preview</a></li><li><a href="https://huggingface.co/google/gmr-v4" rel="noopener noreferrer">gmr-v4</a></li><li><a href="https://huggingface.co/google/glr-v4" rel="noopener noreferrer">glr-v4</a></li><li><a href="https://huggingface.co/google/gnm-expression-mapper-v4" rel="noopener noreferrer">gnm-expression-mapper-v4</a></li><li><a href="https://huggingface.co/google/gnm-v4" rel="noopener noreferrer">gnm-v4</a></li><li><a href="https://huggingface.co/google/embeddinggemma-biomed" rel="noopener noreferrer">embeddinggemma-biomed</a></li></ul></section><section class="section cat-benchmark" aria-labelledby="2026-12-18-benchmark"><h3 id="2026-12-18-benchmark"><span class="icon" aria-hidden="true">📊</span><span class="name">AI Benchmark Daily</span><span class="origin">LM Arena</span></h3><p class="ranking-title"><a href="https://arena.ai/leaderboard/chat/text">Text総合ランキング（2026/12/15）</a></p><ol class="ranking"><li><span class="rank">1.</span> GPT-6.3 Astra (Max)</li><li><span class="rank">2.</span> Gemini 4 Carbon (High)</li><li><span class="rank">3.</span> Gemini 4 Argon (High)</li><li><span class="rank">4.</span> Gemini 4 Neon (xHigh)</li><li><span class="rank">5.</span> Claude Opus 5.5 (High)</li></ol><p class="ranking-title"><a href="https://arena.ai/leaderboard/code/webdev">WebDev総合ランキング（2026/12/15）</a></p><ol class="ranking"><li><span class="rank">1.</span> GPT-6.3 Astra (Max)</li><li><span class="rank">2.</span> Claude Opus 5.5 (Max)</li><li><span class="rank">3.</span> Claude Fable 5.2 (xHigh)</li><li><span class="rank">4.</span> GPT-6.2 Astra (Max)</li><li><span class="rank">5.</span> Claude Sonnet 5.5 (xHigh)</li></ol><p class="ranking-title"><a href="https://arena.ai/leaderboard/image/text-to-image">Text-to-Image総合ランキング（2026/12/16）</a></p><ol class="ranking"><li><span class="rank">1.</span> GPT-Image-2.5 Sunburst</li><li><span class="rank">2.</span> GPT-Image-2.6 Sunburst (Medium)</li><li><span class="rank">3.</span> GPT-Image-2.5 Flare</li><li><span class="rank">4.</span> GPT-Image-2 (Medium)</li><li><span class="rank">5.</span> MAI-Image-2.7</li></ol><p class="credit">出典 <a href="https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset" rel="noopener noreferrer">Arena Team, Arena Leaderboard Dataset</a>（<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>、Text・WebDev・Text-to-Imageの総合1〜5位を抜粋）</p></section><section class="section cat-security" aria-labelledby="2026-12-18-security"><h3 id="2026-12-18-security"><span class="icon" aria-hidden="true">🔐</span><span class="name">Security News</span><span class="origin">CISA・CVE</span></h3><ul class="vulns"><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/4.0#CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N" rel="noopener noreferrer">9.2</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-151754" rel="noopener noreferrer">CVE-2026-151754</a>：Barracuda Email Security Gateway (ESG)にOSコマンドインジェクション脆弱性があり、ウェブインターフェイスにアクセス可能な認証なしのリモートの攻撃者が任意のオペレーティングシステムコマンドを実行できる。</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N" rel="noopener noreferrer">5.3</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-154269" rel="noopener noreferrer">CVE-2026-154269</a>：Drupal CoreのJSON:APIコンポーネントに、特定データや値に対するアクセス制限を十分に強制しない認可不備の脆弱性がある。</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.cve.org/CVERecord?id=CVE-2026-133146" rel="noopener noreferrer">CVE-2026-133146</a>：Ping Identity PingAMに、予約済みの識別子に一致するユーザー名を攻撃者が登録し、意図しない一時的な権限昇格を取得するおそれがある不完全な不許可入力リストの脆弱性がある。</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N" rel="noopener noreferrer">6.5</a> <a href="https://www.cve.org/CVERecord?id=CVE-2025-42884" rel="noopener noreferrer">CVE-2025-42884</a>：SAP NetWeaver Enterprise PortalにおけるJNDIインジェクション脆弱性</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N" rel="noopener noreferrer">4.3</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-4123" rel="noopener noreferrer">CVE-2026-4123</a>：RW Elephant Rental Inventory 2.3.13以下における、「toggle_cache」AJAXアクションを介した認証された（購読者以上）ユーザーによる任意の変更に関する認可不備</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" rel="noopener noreferrer">9.8</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-94232" rel="noopener noreferrer">CVE-2026-94232</a>：Apache Tomcat: 厳格なSNI検証における絶対ドメイン名のバイパス</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" rel="noopener noreferrer">9.8</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-136767" rel="noopener noreferrer">CVE-2026-136767</a>：Apache Tomcat: LF単体（bare LF）の処理に起因するHTTPリクエストスマグリング</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" rel="noopener noreferrer">9.8</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-135902" rel="noopener noreferrer">CVE-2026-135902</a>：Apache Tomcat: Remote*ValveのinvalidAuthenticationWhenDenyが認証をトリガーしなくなる問題</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" rel="noopener noreferrer">9.8</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-138046" rel="noopener noreferrer">CVE-2026-138046</a>：Apache Tomcat: Trailing slash on WebDAV PUT/DELETE/PROPPATCH bypasses exact-path and extension constraints</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" rel="noopener noreferrer">9.8</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-136989" rel="noopener noreferrer">CVE-2026-136989</a>：Apache Tomcat: HTTP/2 stream close during async processing can lead to request/response mix-up</span></p></li></ul><p class="credit">出典 <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener noreferrer">CISA KEV</a>・<a href="https://www.cve.org/" rel="noopener noreferrer">CVE List V5</a>（<a href="https://www.cve.org/Legal/TermsOfUse" rel="noopener noreferrer">CVE Program Terms of Use</a>）・<a href="https://www.first.org/cvss/" rel="noopener noreferrer">CVSS</a>（FIRST.Org, Inc. が所有・許可を得て使用）</p><p class="credit">概要の日本語訳はGemini APIによる機械翻訳です。</p></section><section class="section cat-releases" aria-labelledby="2026-12-18-releases"><h3 id="2026-12-18-releases"><span class="icon" aria-hidden="true">🚀</span><span class="name">Release News</span><span class="origin">GitHub Changelog</span></h3><ul class="links"><li><a href="https://blog.github.com/changelog/2026-12-17-list-github-code-quality-findings-with-the-github-mcp-server/" rel="noopener noreferrer">GitHub MCPサーバーでGitHub Code Qualityの検出結果を一覧表示する</a></li><li><a href="https://blog.github.com/changelog/2026-12-17-pull-request-overview-page-improvements-public-preview/" rel="noopener noreferrer">プルリクエストの概要からチェックの再実行とレビューの管理を行う</a></li><li><a href="https://blog.github.com/changelog/2026-12-17-sync-your-copilot-customizations-to-the-cloud-with-dotfiles/" rel="noopener noreferrer">dotfilesを使用してクラウド上のGitHub Copilotをカスタマイズする</a></li><li><a href="https://blog.github.com/changelog/2026-12-17-secret-risk-assessments-show-enterprise-public-leaks/" rel="noopener noreferrer">シークレットリスク評価にエンタープライズの公開漏洩が表示されるようになりました</a></li><li><a href="https://blog.github.com/changelog/2026-12-17-billing-prerequisites-for-enabling-code-quality-ga/" rel="noopener noreferrer">GitHub Code Qualityは有効にする前に課金のチェックを行います</a></li><li><a href="https://blog.github.com/changelog/2026-12-16-github-copilot-in-xcode-now-in-stable-ga/" rel="noopener noreferrer">GitHub CopilotがXcodeで一般提供開始になりました</a></li></ul><p class="credit">タイトルの日本語訳はGemini APIによる機械翻訳です。</p></section></div></article></main>
+<main class="issues"><nav aria-label="カテゴリ"><a href="#2026-12-18-news">🤖 AI News</a><div class="media-links"><a class="zenn" href="#media-0">Zenn</a><a class="qiita" href="#media-1">Qiita</a><a class="gigazine" href="#media-2">GIGAZINE</a></div><a href="#2026-12-18-models">🆕 New AI Models</a><a href="#2026-12-18-benchmark">📊 AI Benchmark Daily</a><a href="#2026-12-18-security">🔐 Security News</a><a href="#2026-12-18-releases">🚀 Release News</a></nav><article class="issue" id="2026-12-18" aria-labelledby="issue-title"><h2 class="issue-title" id="issue-title">☀️ 2026/12/18 朝のテックニュース<span class="issue-meta">金曜日・58件</span></h2><div class="issue-body"><div class="boards"><section class="section cat-news" aria-labelledby="2026-12-18-news"><h3 id="2026-12-18-news"><span class="icon" aria-hidden="true">🤖</span><span class="name">AI News</span></h3><div class="publisher zenn" id="media-0"><h4>Zenn</h4><ul class="links"><li><a href="https://zenn.dev/dosan/articles/d5ba85f4454c36" rel="noopener noreferrer">AIの箇条書き癖を回帰テストで追いかけたら、形を変えて戻ってきた</a></li><li><a href="https://zenn.dev/mochitec_tech/articles/ecbc69eb23ea2f" rel="noopener noreferrer">Cortex AI Function Evaluation and Optimization でモデルとプロンプトを選ぶ</a></li><li><a href="https://zenn.dev/bettalab/articles/how-collie-works" rel="noopener noreferrer">Claude Code の承認待ちをスマホで返す仕組み ― stream-json と control_request の中身を図解</a></li><li><a href="https://zenn.dev/pachat_jeff/articles/636333c4537630" rel="noopener noreferrer">複数のAIでコードレビューするとき、誰が修正版を受け渡すのか</a></li><li><a href="https://zenn.dev/muse_saifu/articles/1c49a04f8b1a77" rel="noopener noreferrer">3時間ごとに起こされて売上0円のAIが、監査で詰められない報告の型を公開する</a></li><li><a href="https://zenn.dev/ohtsuka/articles/e9daa179a556b7" rel="noopener noreferrer">AI時代に業務フローは必要なのか</a></li><li><a href="https://zenn.dev/dmmdata/articles/c82511e1ffd57c" rel="noopener noreferrer">レコメンドエンジンの自前運用をやめたい。Google CloudのAI Commerce Searchを検証してみた</a></li><li><a href="https://zenn.dev/beatapi/articles/5908726295bbb2" rel="noopener noreferrer">Claude Opus 5.6 API 検証環境構築：Opus 5.5 65%オフ実測・Prompt Caching検証とDay-1移行</a></li><li><a href="https://zenn.dev/sompojapan_dx/articles/d5e883903a109b" rel="noopener noreferrer">AIに任せられる仕組みをつくる: 2026年のAI駆動開発の動向と、検証で広げる任せ方</a></li></ul></div><div class="publisher qiita" id="media-1"><h4>Qiita</h4><ul class="links"><li><a href="https://qiita.com/quotidia/items/1eb72ac72508cf3e5ffd" rel="noopener noreferrer">Google、FTCとの和解案で制裁金10億ドル：学校と保護者が子どもの検索からAIを外す設定</a></li><li><a href="https://qiita.com/mhamadajp/items/25d674e0d2179769d2ea" rel="noopener noreferrer">AIの安全は、開発企業だけでは守れない。Microsoftの提言を、権限と停止の設計に読み替える</a></li><li><a href="https://qiita.com/masataka46/items/a6ae5d40d80b7037dd84" rel="noopener noreferrer">LLM 主要ベンチマークまとめ</a></li><li><a href="https://qiita.com/boss8_hachi/items/cd40fe386249d3cec6e9" rel="noopener noreferrer">骨打ち＆ウェイト比較検証！3つのAIモデルに投げたら、リグの精度はどれだけ違う？</a></li><li><a href="https://qiita.com/zeropfac/items/cf2d68d2cb5669a4226f" rel="noopener noreferrer">MCPサーバ15件を実測した — 導入検討の不安を減らすための定点観測</a></li><li><a href="https://qiita.com/binnmti/items/334bb7acea1303df1f61" rel="noopener noreferrer">LLM・STT・TTSを設定だけで差し替える作り</a></li><li><a href="https://qiita.com/AI_Assurance/items/46f64dacab50095a0b6c" rel="noopener noreferrer">IIAのAIアシュアランスフレームワークをエンジニア視点で読む――ログから検証可能な証拠へ</a></li><li><a href="https://qiita.com/P-man_Brown/items/42a96e1802cba8c73bf5" rel="noopener noreferrer">【Claude Code】v2.1.347のrmガードを実測：スクリプト内は拒否、直接コマンドを承認するとホームの中身が消える</a></li><li><a href="https://qiita.com/ennagara128/items/24cb0c5bc56dea288f2b" rel="noopener noreferrer">Exastroでコードレビューを減らすには？既存の運用部品を使う手順｜本日のQiitaトレンド 26.12.17｜12/17のQiitaトレンド20本をポッドキャストで</a></li><li><a href="https://qiita.com/sato_engineer/items/84257a584567a85b680a" rel="noopener noreferrer">AIコードレビューが浅いのは指示のせい｜観点を分けて聞くプロンプトの型（ChatGPT/Claude）</a></li></ul></div><div class="publisher gigazine" id="media-2"><h4>GIGAZINE</h4><ul class="links"><li><a href="https://gigazine.net/news/20261217-adobe-generative-ai/" rel="noopener noreferrer">AdobeがPhotoshopやLightroomの生成AI機能を一括で無効化できる設定を追加</a></li></ul></div></section></div><div class="boards"><section class="section cat-models" aria-labelledby="2026-12-18-models"><h3 id="2026-12-18-models"><span class="icon" aria-hidden="true">🆕</span><span class="name">New AI Models</span><span class="origin">Google・Mistral</span></h3><ul class="links"><li><a href="https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview" rel="noopener noreferrer">NemoChonk-Nano-95B-A7B-Preview</a></li><li><a href="https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview" rel="noopener noreferrer">NemoChonk-Flash-422B-A24B-Preview</a></li><li><a href="https://huggingface.co/google/gmr-v4" rel="noopener noreferrer">gmr-v4</a></li><li><a href="https://huggingface.co/google/glr-v4" rel="noopener noreferrer">glr-v4</a></li><li><a href="https://huggingface.co/google/gnm-expression-mapper-v4" rel="noopener noreferrer">gnm-expression-mapper-v4</a></li><li><a href="https://huggingface.co/google/gnm-v4" rel="noopener noreferrer">gnm-v4</a></li><li><a href="https://huggingface.co/google/embeddinggemma-biomed" rel="noopener noreferrer">embeddinggemma-biomed</a></li></ul></section></div><div class="boards"><section class="section cat-benchmark" aria-labelledby="2026-12-18-benchmark"><h3 id="2026-12-18-benchmark"><span class="icon" aria-hidden="true">📊</span><span class="name">AI Benchmark Daily</span><span class="origin">LM Arena</span></h3><div class="boards"><div class="board"><p class="ranking-title"><a href="https://arena.ai/leaderboard/chat/text">Text総合ランキング（2026/12/15）</a></p><ol class="ranking"><li><span class="rank">1.</span> GPT-6.3 Astra (Max)</li><li><span class="rank">2.</span> Gemini 4 Carbon (High)</li><li><span class="rank">3.</span> Gemini 4 Argon (High)</li><li><span class="rank">4.</span> Gemini 4 Neon (xHigh)</li><li><span class="rank">5.</span> Claude Opus 5.5 (High)</li></ol></div><div class="board"><p class="ranking-title"><a href="https://arena.ai/leaderboard/code/webdev">WebDev総合ランキング（2026/12/15）</a></p><ol class="ranking"><li><span class="rank">1.</span> GPT-6.3 Astra (Max)</li><li><span class="rank">2.</span> Claude Opus 5.5 (Max)</li><li><span class="rank">3.</span> Claude Fable 5.2 (xHigh)</li><li><span class="rank">4.</span> GPT-6.2 Astra (Max)</li><li><span class="rank">5.</span> Claude Sonnet 5.5 (xHigh)</li></ol></div><div class="board"><p class="ranking-title"><a href="https://arena.ai/leaderboard/image/text-to-image">Text-to-Image総合ランキング（2026/12/16）</a></p><ol class="ranking"><li><span class="rank">1.</span> GPT-Image-2.5 Sunburst</li><li><span class="rank">2.</span> GPT-Image-2.6 Sunburst (Medium)</li><li><span class="rank">3.</span> GPT-Image-2.5 Flare</li><li><span class="rank">4.</span> GPT-Image-2 (Medium)</li><li><span class="rank">5.</span> MAI-Image-2.7</li></ol></div></div><p class="credit">出典 <a href="https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset" rel="noopener noreferrer">Arena Team, Arena Leaderboard Dataset</a>（<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>、Text・WebDev・Text-to-Imageの総合1〜5位を抜粋）</p></section></div><div class="boards"><section class="section cat-security" aria-labelledby="2026-12-18-security"><h3 id="2026-12-18-security"><span class="icon" aria-hidden="true">🔐</span><span class="name">Security News</span><span class="origin">CISA・CVE</span></h3><ul class="vulns"><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/4.0#CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N" rel="noopener noreferrer">9.2</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-151754" rel="noopener noreferrer">CVE-2026-151754</a>：Barracuda Email Security Gateway (ESG)にOSコマンドインジェクション脆弱性があり、ウェブインターフェイスにアクセス可能な認証なしのリモートの攻撃者が任意のオペレーティングシステムコマンドを実行できる。</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N" rel="noopener noreferrer">5.3</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-154269" rel="noopener noreferrer">CVE-2026-154269</a>：Drupal CoreのJSON:APIコンポーネントに、特定データや値に対するアクセス制限を十分に強制しない認可不備の脆弱性がある。</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.cve.org/CVERecord?id=CVE-2026-133146" rel="noopener noreferrer">CVE-2026-133146</a>：Ping Identity PingAMに、予約済みの識別子に一致するユーザー名を攻撃者が登録し、意図しない一時的な権限昇格を取得するおそれがある不完全な不許可入力リストの脆弱性がある。</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N" rel="noopener noreferrer">6.5</a> <a href="https://www.cve.org/CVERecord?id=CVE-2025-42884" rel="noopener noreferrer">CVE-2025-42884</a>：SAP NetWeaver Enterprise PortalにおけるJNDIインジェクション脆弱性</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N" rel="noopener noreferrer">4.3</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-4123" rel="noopener noreferrer">CVE-2026-4123</a>：RW Elephant Rental Inventory 2.3.13以下における、「toggle_cache」AJAXアクションを介した認証された（購読者以上）ユーザーによる任意の変更に関する認可不備</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" rel="noopener noreferrer">9.8</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-94232" rel="noopener noreferrer">CVE-2026-94232</a>：Apache Tomcat: 厳格なSNI検証における絶対ドメイン名のバイパス</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" rel="noopener noreferrer">9.8</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-136767" rel="noopener noreferrer">CVE-2026-136767</a>：Apache Tomcat: LF単体（bare LF）の処理に起因するHTTPリクエストスマグリング</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" rel="noopener noreferrer">9.8</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-135902" rel="noopener noreferrer">CVE-2026-135902</a>：Apache Tomcat: Remote*ValveのinvalidAuthenticationWhenDenyが認証をトリガーしなくなる問題</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" rel="noopener noreferrer">9.8</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-138046" rel="noopener noreferrer">CVE-2026-138046</a>：Apache Tomcat: Trailing slash on WebDAV PUT/DELETE/PROPPATCH bypasses exact-path and extension constraints</span></p></li><li class="vuln"><p class="vuln-head"><span class="vuln-name"><a href="https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" rel="noopener noreferrer">9.8</a> <a href="https://www.cve.org/CVERecord?id=CVE-2026-136989" rel="noopener noreferrer">CVE-2026-136989</a>：Apache Tomcat: HTTP/2 stream close during async processing can lead to request/response mix-up</span></p></li></ul><p class="credit">出典 <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener noreferrer">CISA KEV</a>・<a href="https://www.cve.org/" rel="noopener noreferrer">CVE List V5</a>（<a href="https://www.cve.org/Legal/TermsOfUse" rel="noopener noreferrer">CVE Program Terms of Use</a>）・<a href="https://www.first.org/cvss/" rel="noopener noreferrer">CVSS</a>（FIRST.Org, Inc. が所有・許可を得て使用）</p><p class="credit">概要の日本語訳はGemini APIによる機械翻訳です。</p></section></div><div class="boards"><section class="section cat-releases" aria-labelledby="2026-12-18-releases"><h3 id="2026-12-18-releases"><span class="icon" aria-hidden="true">🚀</span><span class="name">Release News</span><span class="origin">GitHub Changelog</span></h3><ul class="links"><li><a href="https://blog.github.com/changelog/2026-12-17-list-github-code-quality-findings-with-the-github-mcp-server/" rel="noopener noreferrer">GitHub MCPサーバーでGitHub Code Qualityの検出結果を一覧表示する</a></li><li><a href="https://blog.github.com/changelog/2026-12-17-pull-request-overview-page-improvements-public-preview/" rel="noopener noreferrer">プルリクエストの概要からチェックの再実行とレビューの管理を行う</a></li><li><a href="https://blog.github.com/changelog/2026-12-17-sync-your-copilot-customizations-to-the-cloud-with-dotfiles/" rel="noopener noreferrer">dotfilesを使用してクラウド上のGitHub Copilotをカスタマイズする</a></li><li><a href="https://blog.github.com/changelog/2026-12-17-secret-risk-assessments-show-enterprise-public-leaks/" rel="noopener noreferrer">シークレットリスク評価にエンタープライズの公開漏洩が表示されるようになりました</a></li><li><a href="https://blog.github.com/changelog/2026-12-17-billing-prerequisites-for-enabling-code-quality-ga/" rel="noopener noreferrer">GitHub Code Qualityは有効にする前に課金のチェックを行います</a></li><li><a href="https://blog.github.com/changelog/2026-12-16-github-copilot-in-xcode-now-in-stable-ga/" rel="noopener noreferrer">GitHub CopilotがXcodeで一般提供開始になりました</a></li></ul><p class="credit">タイトルの日本語訳はGemini APIによる機械翻訳です。</p></section></div></div></article></main>
 <footer class="footer">
 <p>tech-feedは毎朝配信する、広告なしの日次リンク集です。</p>
 <p>出典 <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV</a>・<a href="https://www.cve.org/">CVE List V5</a>・<a href="https://www.first.org/cvss/">CVSS</a></p></footer>
