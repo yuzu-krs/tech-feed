@@ -484,9 +484,33 @@ def _finish(args: argparse.Namespace) -> int:
     return 0 if deliver_discord(run_state, webhook, persist) else 1
 
 
+def _discord_test() -> int:
+    """Send a labeled preview of the saved issue without saving delivery state."""
+    config = load_config(ROOT / "config")
+    run_state = storage.load(ROOT / "data" / "state.json")
+    latest = max(run_state["digests"], default=None)
+    webhook = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+    if not latest or not webhook:
+        _log("discord_test_unavailable", reason="missing_issue" if not latest else "no_webhook")
+        return 1
+
+    issue = storage.digest_from_record(run_state["digests"][latest])
+    cards = render_embeds(issue, config.settings["feed_url"], title_prefix="【テスト】")
+    for index, card in enumerate(cards, start=1):
+        try:
+            message_id = discord.send(webhook, card)
+        except (discord.DiscordRejected, discord.DiscordUncertain) as exc:
+            _log("discord_test_failed", part=index, reason=str(exc))
+            return 1
+        _log("discord_test_sent", day=latest, part=index, total=len(cards), message_id=message_id)
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("prepare", "finish", "render-latest"), nargs="?", default="prepare")
+    parser.add_argument(
+        "operation", choices=("prepare", "finish", "render-latest", "discord-test"), nargs="?", default="prepare"
+    )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--republish", action="store_true")
     parser.add_argument("--persist-git", action="store_true")
@@ -498,6 +522,8 @@ def main() -> int:
         parser.error("--dry-run is for preparation only")
     if args.operation == "render-latest":
         return _render_latest()
+    if args.operation == "discord-test":
+        return _discord_test()
     return _prepare(args) if args.operation == "prepare" else _finish(args)
 
 

@@ -264,6 +264,31 @@ def test_the_webhook_the_run_finds_is_used_as_discord_gave_it(monkeypatch, capsy
     assert "test_token" not in capsys.readouterr().err
 
 
+def test_manual_discord_preview_sends_two_labeled_cards_without_changing_state(monkeypatch, capsys):
+    run = state.new_state()
+    issue = Digest(
+        NOW.date(), NOW,
+        (_article(1), Entry("security", "cve_list_v5", "CVE-2026-0001",
+                            "https://www.cve.org/CVERecord?id=CVE-2026-0001", "security:CVE-2026-0001", NOW)),
+        {"qiita": "Qiita", "cve_list_v5": "CVE"},
+    )
+    day = issue.day.isoformat()
+    run["digests"][day] = state.digest_record(issue)
+    run["discord"][day] = [{"status": "sent", "content": "already delivered", "message_id": "1"}]
+    before = deepcopy(run)
+    sent = []
+    monkeypatch.setattr("src.main.storage.load", lambda path: run)
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://discord.com/api/webhooks/123456/test_token")
+    monkeypatch.setattr(discord, "send", lambda webhook, card: sent.append(card) or "42")
+
+    assert main_module._discord_test() == 0
+    assert len(sent) == 2
+    assert all(card["title"].startswith("【テスト】") for card in sent)
+    assert "Security News" in sent[1]["title"]
+    assert run == before
+    assert capsys.readouterr().err.count('"event": "discord_test_sent"') == 2
+
+
 def test_advisory_details_and_older_records_survive_storage():
     detail = Entry("security", "cve_list_v5", "CVE-2026-0001", "https://example.com/cve", "security:CVE-2026-0001",
                    NOW, summary="Overview", summary_ja="概要", products=("Example Gateway", "Library"), cvss=98)

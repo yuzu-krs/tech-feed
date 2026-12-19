@@ -180,7 +180,7 @@ def _pack_overflow(title: str, color: int, url: str, groups: list[Group]) -> lis
     return cards
 
 
-def render_embeds(digest: Digest, feed_url: str) -> list[dict]:
+def render_embeds(digest: Digest, feed_url: str, *, title_prefix: str = "") -> list[dict]:
     shown = sections(digest)
     security = [section for section in shown if section.category == "security"]
     normal = [section for section in shown if section.category != "security"]
@@ -192,6 +192,7 @@ def render_embeds(digest: Digest, feed_url: str) -> list[dict]:
     ):
         if not selected:
             continue
+        title = title_prefix + title
         # Prefer the full headline and exact score link. Only shorten article
         # titles or overviews when a card would otherwise exceed the API limit.
         for title_cap, overview_cap, compact in (
