@@ -122,11 +122,14 @@ def test_ai_news_prioritizes_concrete_quality_work_and_includes_substantive_ai_n
     ]
 
 
-def test_release_news_comes_from_the_github_changelog_alone(tmp_path: Path):
+def test_release_news_comes_from_the_copilot_changelog_alone(tmp_path: Path):
     config = load_config(ROOT / "config")
     assert [(value.name, value.kind) for value in config.sources if value.category == "releases"] == [
-        ("GitHub Changelog", "rss"),
+        ("GitHub Copilot", "rss"),
     ]
+    source, = [value for value in config.sources if value.category == "releases"]
+    assert source.url == "https://github.blog/changelog/label/copilot/feed/"
+    assert source.options["required_tag"] == "Copilot"
     # The watched repositories stay listed, so switching GitHub Releases back on restores them.
     for name in ("sources.yml", "settings.yml", "watchlist.yml"):
         copy(ROOT / "config" / name, tmp_path / name)

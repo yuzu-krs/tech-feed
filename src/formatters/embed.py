@@ -68,7 +68,7 @@ def _article(item: Item, title_cap: int, overview_cap: int) -> str:
     return _line(item, min(limit, MAX_DESCRIPTION_LENGTH - 300))
 
 
-def _rank_lines(item: Item, compact: bool) -> list[str]:
+def _rank_lines(item: Item, compact: bool, model_cap: int = 300) -> list[str]:
     result = [f"**{_rich(item.line)}**"]
     compact_agent = compact and item.line[0].text.startswith("Agent")
     if compact_agent:
@@ -83,11 +83,23 @@ def _rank_lines(item: Item, compact: bool) -> list[str]:
                 "評価スコア", "1タスク費用", "評価セッション数",
             ))
             separator = "｜"
-        row = rank.removesuffix(".") + "\\. " + _escape(model, 300)
+        row = rank.removesuffix(".") + "\\. " + _escape(model, model_cap)
         if separator:
             row += "｜" + _escape(metrics, 300)
         result.append(row)
     return result
+
+
+def _rank_group(item: Item, compact: bool) -> list[str]:
+    """Keep the complete leaderboard inside a single field whenever possible."""
+    lines = _rank_lines(item, compact)
+    if message_length("\n".join(lines)) <= MAX_FIELD_LENGTH:
+        return lines
+    for cap in (300, 120, 80, 50, 32, 20):
+        lines = _rank_lines(item, True, cap)
+        if message_length("\n".join(lines)) <= MAX_FIELD_LENGTH:
+            break
+    return lines
 
 
 def _groups(
@@ -101,13 +113,20 @@ def _groups(
                     _article(item, title_cap, overview_cap) for item in items
                 ]))
         elif section.category == "benchmark":
-            lines = []
-            for item in section.items:
-                if lines:
-                    lines.append("")
-                lines.extend(_rank_lines(item, compact))
-            lines.extend(_rich(note) for note in section.notes)
-            groups.append((section.heading, lines))
+            for index, item in enumerate(section.items):
+                name = section.heading if index == 0 else item.line[0].text.split("ランキング", 1)[0]
+                name = name.removesuffix("総合")
+                lines = _rank_group(item, compact)
+                if index == len(section.items) - 1:
+                    notes = [_rich(note) for note in section.notes]
+                    if message_length("\n".join([*lines, *notes])) <= MAX_FIELD_LENGTH:
+                        lines.extend(notes)
+                        notes = []
+                    groups.append((name, lines))
+                    if notes:
+                        groups.append(("出典・評価指標", notes))
+                else:
+                    groups.append((name, lines))
         else:
             lines = [_article(item, title_cap, overview_cap) for item in section.items]
             lines.extend(_rich(note) for note in section.notes)

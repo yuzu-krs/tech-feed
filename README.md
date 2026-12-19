@@ -10,9 +10,9 @@
 | 🆕 New AI Models | 公式のモデル公開、APIへの追加、モデル重みの公開 | 8 |
 | 📊 AI Benchmark Daily | Agent総合上位15位・Text-to-Image総合上位5位 | 20 |
 | 🔐 Security News | CISA KEV、CVE List V5、GitHub Advisory（概要、CVSSスコア（ベクトルへのリンク）、CISA KEV登録） | 10 |
-| 🚀 Release News | GitHub Changelog（英語のタイトルは日本語訳つき） | 8 |
+| 🚀 Release News | GitHub Copilot（公式ChangelogのCopilotカテゴリ・英語のタイトルは日本語訳つき） | 8 |
 
-通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは媒体ごとに小見出しを付け、タイトルは原文のままです。タグやRSSの分類で集めた候補はタイトルで関連性を判定し、具体的な業務活用、開発支援、テスト・品質保証、AIの新機能や研究成果を優先します。一般的な入門や個人の学習記録は優先度を下げます。各媒体で関連性の高い記事をZenn 15件、Qiita 8件、GIGAZINE 3件まで掲載します。候補が少ない媒体は取得できた件数を掲載します。ZennはAI関連の技術解説・実装記事も幅広く対象にします。ZennはClaude Code、Codex、MCP、RAG、テスト自動化など36の公式トピックRSSから収集し、重複を除きます。ローカルLLM関連の記事は掲載対象から除外します。表示順はZenn、Qiita、GIGAZINEで、媒体内は新着順です。AI Benchmark DailyはAgent総合上位15位とText-to-Image総合上位5位を毎日取得し、それぞれを「1. モデル名」の形で順位番号つきに掲載し、Agentには公式IPS評価値、タスク単価の中央値（USD）、評価セッション数も添え、データ公開日と出典を添えます。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID（CVSS スコア）：概要」の1項目で示します。概要は情報源自身の説明で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。情報源が日本語で書いた概要はそのまま掲載し、英語の概要はGemini APIで日本語に翻訳して掲載します。翻訳できなかった項目は製品名と詳細リンクへの案内を表示します。掲載分でCVSSが欠けている場合はCVE公式レコードを個別に照会し、検証できなければ「CVSS 未取得」と表示します。採用したCVSSのスコアをCVE番号の直後に表示し、スコアから対応するベクトル文字列を設定した計算ページへリンクします。同じ行の括弧内にCISA KEVへの登録やGitHub Advisoryのレコードへのリンクを添えます。CVSSの選定は、最も新しいバージョンの中で最高の基本値を採用します。情報源が提供していない項目は表示しません。Release NewsはGitHub Changelogのタイトルを掲載し、英語のタイトルはGemini APIで日本語に翻訳して表示します。翻訳できなかった項目は英語のタイトルのままです。 [情報源の利用条件](SOURCES.md) [CVSSの採用ルール](SOURCES.md#cvssの採用ルール)
+通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは媒体ごとに小見出しを付け、タイトルは原文のままです。タグやRSSの分類で集めた候補はタイトルで関連性を判定し、具体的な業務活用、開発支援、テスト・品質保証、AIの新機能や研究成果を優先します。一般的な入門や個人の学習記録は優先度を下げます。各媒体で関連性の高い記事をZenn 15件、Qiita 8件、GIGAZINE 3件まで掲載します。候補が少ない媒体は取得できた件数を掲載します。ZennはAI関連の技術解説・実装記事も幅広く対象にします。ZennはClaude Code、Codex、MCP、RAG、テスト自動化など36の公式トピックRSSから収集し、重複を除きます。ローカルLLM関連の記事は掲載対象から除外します。表示順はZenn、Qiita、GIGAZINEで、媒体内は新着順です。AI Benchmark DailyはAgent総合上位15位とText-to-Image総合上位5位を毎日取得し、それぞれを「1. モデル名」の形で順位番号つきに掲載し、Agentには公式IPS評価値、タスク単価の中央値（USD）、評価セッション数も添え、データ公開日と出典を添えます。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID（CVSS スコア）：概要」の1項目で示します。概要は情報源自身の説明で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。情報源が日本語で書いた概要はそのまま掲載し、英語の概要はGemini APIで日本語に翻訳して掲載します。翻訳できなかった項目は製品名と詳細リンクへの案内を表示します。掲載分でCVSSが欠けている場合はCVE公式レコードを個別に照会し、検証できなければ「CVSS 未取得」と表示します。採用したCVSSのスコアをCVE番号の直後に表示し、スコアから対応するベクトル文字列を設定した計算ページへリンクします。同じ行の括弧内にCISA KEVへの登録やGitHub Advisoryのレコードへのリンクを添えます。CVSSの選定は、最も新しいバージョンの中で最高の基本値を採用します。情報源が提供していない項目は表示しません。Release NewsはGitHub ChangelogのCopilotカテゴリのタイトルだけを掲載し、英語のタイトルはGemini APIで日本語に翻訳して表示します。翻訳できなかった項目は英語のタイトルのままです。 [情報源の利用条件](SOURCES.md) [CVSSの採用ルール](SOURCES.md#cvssの採用ルール)
 
 RSSと公開ページには最新の日次号だけを掲載し、毎日の配信で前の内容を上書きします。RSSの購読URLは変わらず、各日次号のGUIDは配信日ごとに異なるので、購読者は同じ日次号を2度受け取りません。ブラウザで [公開ページ](https://yuzu-krs.github.io/tech-feed/) を開くと、購読用URL（コピーボタンつき）と最新の日次号が表示されます。過去号の一覧や日付の移動はありません。外部ライブラリやCDNは使わず、JavaScriptはコピーボタンだけです。ページはRSSと同じ日次号から生成する静的なHTMLです。
 
@@ -41,7 +41,7 @@ RSS・公開ページ・Discordに表示する内容・項目・掲載順序は�
 
 ## 日本語訳（Security News・Release News）
 
-Security Newsに掲載する脆弱性のうち、英語で書かれた概要（最大10件）をGemini APIで日本語に翻訳します。Release Newsに掲載するGitHub Changelogの英語のタイトル（最大8件）も同じAPIで翻訳します。
+Security Newsに掲載する脆弱性のうち、英語で書かれた概要（最大10件）をGemini APIで日本語に翻訳します。Release Newsに掲載するGitHub Copilot Changelogの英語のタイトル（最大8件）も同じAPIで翻訳します。
 
 1. [Google AI Studio](https://aistudio.google.com/) でAPIキーを作ります。請求アカウントを紐付けたプロジェクトのキーは、Googleの規約では有料のサービスとして扱われます。
 2. **Settings → Secrets and variables → Actions** に **GEMINI_API_KEY** として登録します。APIキーの値はリポジトリのファイル、Actionsのログ、RSSに出力しません。ワークフローは環境変数から読み、リクエストヘッダーでだけGeminiに送ります。
@@ -51,7 +51,7 @@ Security Newsに掲載する脆弱性のうち、英語で書かれた概要（�
 - **失敗した場合** — APIキーの未登録、APIエラー、読めない形式の応答、原文の製品名・バージョン・CVE番号などを保持していない応答では、Security Newsは詳細リンクへの案内を表示し、ほかのカテゴリは通常どおり配信します。タイトルが翻訳されなかったRelease Newsの項目は英語のタイトルのままです。長い英文の訳は原文の長さまで最大320文字を許容します。
 - **RSS・公開ページ・Discord** — 同じ翻訳を表示し、CVE番号から公式レコードへの、タイトルからChangelog記事へのリンクは変わりません。
 
-Release NewsはGitHub Changelogだけで、公開リポジトリのGitHub Releasesは監視しません。監視を再開するには [config/sources.yml](config/sources.yml) の `github_releases.enabled` を `true` にします（監視先は [config/watchlist.yml](config/watchlist.yml) の `github_repositories` です）。GitHub Releasesのタイトルは翻訳しません。
+Release NewsはGitHub ChangelogのCopilotカテゴリだけで、公開リポジトリのGitHub Releasesは監視しません。監視を再開するには [config/sources.yml](config/sources.yml) の `github_releases.enabled` を `true` にします（監視先は [config/watchlist.yml](config/watchlist.yml) の `github_repositories` です）。GitHub Releasesのタイトルは翻訳しません。
 
 無料枠では、送信した内容と生成された応答をGoogleが製品の改善に使う規約です。 [Gemini API追加規約](https://ai.google.dev/gemini-api/terms) [料金表](https://ai.google.dev/gemini-api/docs/pricing)
 
@@ -61,7 +61,7 @@ Release NewsはGitHub Changelogだけで、公開リポジトリのGitHub Releas
 2. **Settings → Secrets and variables → Actions** に **DISCORD_WEBHOOK_URL** を登録します。
 3. 登録後に確定する日次号からDiscordにも配信します。登録前に確定した日次号は遡って投稿しません。URLの前後に空白や改行が含まれていても、それを除いて使います。
 
-投稿はRSSとGitHub Pagesの公開後に、通常ニュース（AI News・New AI Models・AI Benchmark Daily・Release News）とSecurity Newsをそれぞれ1枚のEmbedにまとめ、別々の投稿として順番に送ります。1枚のカードは全体6,000文字、説明欄4,096文字、各フィールド1,024文字以内（UTF-16）です。元記事・CVE・CVSSへの直接リンクを維持し、上限に合わせて見出しや概要を必要な分だけ短縮します。Agentランキングの数値は必要に応じて列見出しを一度だけ表示する形式にします。例外的に長い日はリンクを残すため続きのカードに分けます。タイトルからWeb版に移動できます。メンションは抑制します。WebhookのURLはコードやログ、配信履歴に出力しません。Security NewsはRSSと同じ「CVE ID（CVSS スコア）：概要（CISA KEV 登録済み、GitHub Advisory）」の1行を投稿します。レート制限（HTTP 429）はDiscordが示す待ち時間の範囲で再送します。Discordが投稿を拒否した項目は送信待ちのまま残り、次の実行で再送します。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
+投稿はRSSとGitHub Pagesの公開後に、通常ニュース（AI News・New AI Models・AI Benchmark Daily・Release News）とSecurity Newsをそれぞれ1枚のEmbedにまとめ、別々の投稿として順番に送ります。1枚のカードは全体6,000文字、説明欄4,096文字、各フィールド1,024文字以内（UTF-16）です。元記事・CVE・CVSSへの直接リンクを維持し、上限に合わせて見出しや概要を必要な分だけ短縮します。Agentランキングの数値は必要に応じて列見出しを一度だけ表示する形式にし、各ランキングは別フィールドにまとめます。例外的に長い日はリンクを残すため続きのカードに分けます。タイトルからWeb版に移動できます。メンションは抑制します。WebhookのURLはコードやログ、配信履歴に出力しません。Security NewsはRSSと同じ「CVE ID（CVSS スコア）：概要（CISA KEV 登録済み、GitHub Advisory）」の1行を投稿します。レート制限（HTTP 429）はDiscordが示す待ち時間の範囲で再送します。Discordが投稿を拒否した項目は送信待ちのまま残り、次の実行で再送します。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
 
 ## Microsoft Teams
 

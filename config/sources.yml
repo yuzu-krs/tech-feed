@@ -225,13 +225,14 @@ sources:
     kind: ghsa
     url: https://api.github.com/advisories
   - id: github_changelog
-    name: GitHub Changelog
+    name: GitHub Copilot
     category: releases
     kind: rss
-    url: https://blog.github.com/changelog/feed/
+    url: https://github.blog/changelog/label/copilot/feed/
+    options: {required_tag: Copilot}
 
 # GitHub Releases は無効。公開リポジトリのリリースは監視せず、Release News には
-# GitHub Changelog だけを掲載する。監視を再開するときは enabled を true に戻す
+# GitHub Changelog の Copilot カテゴリだけを掲載する。監視を再開するときは enabled を true に戻す
 # （監視先は watchlist.yml の github_repositories）。
 github_releases:
   enabled: false

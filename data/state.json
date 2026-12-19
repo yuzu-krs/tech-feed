@@ -11368,26 +11368,6 @@
         },
         {
           "aliases": [
-            "guid:https://github.blog/changelog/2026-12-18-github-apps-now-trust-actions-workflows-as-credentials"
-          ],
-          "category": "releases",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://blog.github.com/changelog/2026-12-18-github-apps-now-trust-actions-workflows-as-credentials/",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T19:13:01+00:00",
-          "source": "github_changelog",
-          "summary": "",
-          "summary_ja": "",
-          "title": "GitHub Apps now trust Actions workflows as credentials",
-          "title_ja": "GitHub AppsがActionsワークフローを資格情報として信頼するようになりました",
-          "url": "https://blog.github.com/changelog/2026-12-18-github-apps-now-trust-actions-workflows-as-credentials/"
-        },
-        {
-          "aliases": [
             "guid:https://github.blog/changelog/2026-12-18-gemini-helium-in-github-copilot"
           ],
           "category": "releases",
@@ -11405,26 +11385,6 @@
           "title": "Gemini Helium in GitHub Copilot",
           "title_ja": "GitHub CopilotにおけるGemini Helium",
           "url": "https://blog.github.com/changelog/2026-12-18-gemini-helium-in-github-copilot/"
-        },
-        {
-          "aliases": [
-            "guid:https://github.blog/changelog/2026-12-18-ai-scan-support-for-cryptographic-strength-and-pqc-migration-alerts-public-previ"
-          ],
-          "category": "releases",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://blog.github.com/changelog/2026-12-18-ai-scan-support-for-cryptographic-strength-and-pqc-migration-alerts-public-previ/",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T13:37:18+00:00",
-          "source": "github_changelog",
-          "summary": "",
-          "summary_ja": "",
-          "title": "AI Scan adds alerts for weak and classical cryptography",
-          "title_ja": "AI Scanに弱く古い暗号に関するアラートが追加されました",
-          "url": "https://blog.github.com/changelog/2026-12-18-ai-scan-support-for-cryptographic-strength-and-pqc-migration-alerts-public-previ/"
         },
         {
           "aliases": [
@@ -12016,7 +11976,7 @@
         "deepmind_models": "Google",
         "gigazine": "GIGAZINE",
         "github_advisory": "GitHub Advisory",
-        "github_changelog": "GitHub Changelog",
+        "github_changelog": "GitHub Copilot",
         "hf_deepseek-ai": "DeepSeek",
         "hf_facebook": "Meta",
         "hf_google": "Google",

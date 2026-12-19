@@ -112,6 +112,13 @@ def test_daily_embeds_separate_security_and_preserve_every_article_link(monkeypa
             for n in range(1, 16)
         )
     assert "Image Model 5" in news_text
+    # Each leaderboard is a complete block, even when the preceding fields
+    # leave only enough capacity for a few of its rows.
+    blocks = [normal.get("description", ""), *(field["value"] for field in normal.get("fields", []))]
+    agent_block, = [block for block in blocks if "Agent総合ランキング" in block]
+    image_block, = [block for block in blocks if "Text-to-Image総合ランキング" in block]
+    assert all(f"Agent Model {n}｜" in agent_block for n in range(1, 16))
+    assert all(f"Image Model {n}" in image_block for n in range(1, 6))
 
     requests = []
 

@@ -16,7 +16,16 @@ def collect(source: Source, client: HttpClient, state: dict, now: datetime) -> C
     entries = []
     if source.kind not in {"github_release", "rss"}:
         raise ValueError(f"unsupported release collector: {source.kind}")
+    required_tag = source.options.get("required_tag")
     for item in feed_entries(client, source.url):
+        # The former topic-specific GitHub Changelog RSS currently redirects
+        # to the full feed. The official categories still identify Copilot.
+        if required_tag and required_tag.casefold() not in {
+            text_value(tag.get("term")).casefold()
+            for tag in item.get("tags", [])
+            if isinstance(tag, dict)
+        }:
+            continue
         published_at = item_date(item)
         if published_at is None or not cutoff < published_at <= now:
             continue

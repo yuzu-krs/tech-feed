@@ -5,7 +5,7 @@ from email.utils import format_datetime
 
 import pytest
 
-from src.collectors import ai_models, benchmark, news, security
+from src.collectors import ai_models, benchmark, news, releases, security
 from src.http import HttpError, Response
 from src.models import UTC, Entry, Source
 
@@ -23,6 +23,26 @@ class Client:
         payload = self.data if isinstance(self.data, bytes) else json.dumps(self.data).encode()
         headers["Content-Type"] = "application/xml" if isinstance(self.data, bytes) else "application/json"
         return Response(payload, headers, url, 200)
+
+
+def test_copilot_changelog_uses_the_official_category_when_feed_redirects():
+    published = format_datetime(NOW)
+    rows = [
+        ("Copilot improvement", "<category>Improvement</category><category>Copilot</category>"),
+        ("GitHub Apps release", "<category>Release</category><category>Actions</category>"),
+        ("A title mentioning Copilot", "<category>Application Security</category>"),
+        ("Copilot retirement", "<category>Retired</category><category>copilot</category>"),
+    ]
+    nodes = "".join(
+        f"<item><title>{title}</title><link>https://blog.github.com/changelog/{i}/</link>"
+        f"<pubDate>{published}</pubDate>{categories}</item>"
+        for i, (title, categories) in enumerate(rows)
+    )
+    feed = f'<rss version="2.0"><channel><title>GitHub Changelog</title>{nodes}</channel></rss>'.encode()
+    source = Source("github_changelog", "GitHub Copilot", "releases", "rss",
+                    "https://github.blog/changelog/label/copilot/feed/", {"required_tag": "Copilot"})
+    result = releases.collect(source, Client(feed), {}, NOW)
+    assert [entry.title for entry in result.entries] == ["Copilot improvement", "Copilot retirement"]
 
 
 def _feed(*items: tuple[str, str, str]) -> bytes:
