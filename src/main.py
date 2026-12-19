@@ -20,7 +20,7 @@ from src import translation
 from src.collectors import ai_models, benchmark, news, releases, security
 from src.collectors.rss import canonical_url
 from src.config import Config, load_config
-from src.formatters.markdown import render_chunks
+from src.formatters.embed import embed_text, render_embeds
 from src.http import HttpClient, HttpError
 from src.models import UTC, Benchmark, Digest, Entry
 from src.publishers import discord, page, rss
@@ -233,7 +233,8 @@ def prepare_issue(
     run_state["digests"][day_key] = storage.digest_record(issue)
     run_state["rss"]["last_issue_pubdate"] = published.isoformat()
     run_state["discord"][day_key] = [
-        {"status": "pending", "content": content} for content in render_chunks(issue)
+        {"status": "pending", "content": embed}
+        for embed in render_embeds(issue, config.settings["feed_url"])
     ]
     _log("issue_prepared", day=day_key, articles=len(entries),
          ranking=sum(len(board.rows) for board in ranking.leaderboards) if ranking else 0,
@@ -357,9 +358,8 @@ def _prepare(args: argparse.Namespace) -> int:
                 ranked = security.merge(fresh.get("security", []))[: config.settings["max_items"]["security"]]
                 titles = sorted(fresh.get("releases", []), key=lambda entry: entry.published_at, reverse=True)
                 translator.localize((*ranked, *titles[: config.settings["max_items"]["releases"]]))
-            preview = "\n\n".join(
-                part for part in (_translations(events), "\n\n".join(render_chunks(issue))) if part
-            )
+            cards = render_embeds(issue, config.settings["feed_url"])
+            preview = "\n\n".join(part for part in (_translations(events), *(embed_text(card) for card in cards)) if part)
             print(preview)
         _log("dry_run", published=publication is not None, items=int(issue is not None),
              published_bytes=sum(map(len, publication.values())) if publication else 0)

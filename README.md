@@ -20,7 +20,7 @@ RSSと公開ページには最新の日次号だけを掲載し、毎日の配�
 
 PythonがYAML設定を読み、情報源ごとの取得位置、モデルID、日次号、配信結果をGit上の [data/state.json](data/state.json) に保存します。Actionsが生成した [docs/feed.xml](docs/feed.xml) と [docs/index.html](docs/index.html) をGitHub Pagesで公開し、同じ日次号をDiscordにも送ります。
 
-RSS・公開ページ・Discordに表示する内容・項目・掲載順序は、[src/formatters/common.py](src/formatters/common.py) の `sections` で1つに定義しています。各出力側のコードは、その内容をHTMLやMarkdownに変換するだけです（Discordの文字数制限とメッセージ分割はDiscord側の処理です）。表示を変えるときは `sections` を変えれば、3つの配信先に同じように反映されます。
+RSS・公開ページ・Discordに表示する内容・項目・掲載順序は、[src/formatters/common.py](src/formatters/common.py) の `sections` で1つに定義しています。各出力側のコードは、その内容をHTMLやMarkdownに変換するだけです（DiscordのEmbed文字数調整とメッセージ分割はDiscord側の処理です）。表示を変えるときは `sections` を変えれば、3つの配信先に同じように反映されます。
 
 - 日次号は日本時間で1日1件です。RSSと公開ページにはその日の日次号だけを掲載し、同日再実行では確定した内容で未完了の配信を再開します。
 - 当日の日次号ができなかったときは、公開済みの前回の内容をそのまま残します。収集や生成で失敗したときも、公開済みのファイルは書き換わりません。
@@ -61,7 +61,7 @@ Release NewsはGitHub Changelogだけで、公開リポジトリのGitHub Releas
 2. **Settings → Secrets and variables → Actions** に **DISCORD_WEBHOOK_URL** を登録します。
 3. 登録後に確定する日次号からDiscordにも配信します。登録前に確定した日次号は遡って投稿しません。URLの前後に空白や改行が含まれていても、それを除いて使います。
 
-投稿はRSSとGitHub Pagesの公開後に、2,000文字（UTF-16）以内に分割して順番に送り、リンクプレビューとメンションを抑制します。日次タイトルと各欄の見出しは一度だけ表示します。記事は項目単位で区切り、出典はその欄の最後の項目に添えます。ベンチマーク欄は収まる限り1通にまとめ、分ける場合も各ランキングの途中では区切りません。WebhookのURLはコードやログ、配信履歴に出力しません。Security NewsはRSSと同じ「CVE ID（CVSS スコア）：概要（CISA KEV 登録済み、GitHub Advisory）」の1行を投稿します。レート制限（HTTP 429）はDiscordが示す待ち時間の範囲で再送します。Discordが投稿を拒否した項目は送信待ちのまま残り、次の実行で再送します。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
+投稿はRSSとGitHub Pagesの公開後に、通常ニュース（AI News・New AI Models・AI Benchmark Daily・Release News）とSecurity Newsをそれぞれ1枚のEmbedにまとめ、別々の投稿として順番に送ります。1枚のカードは全体6,000文字、説明欄4,096文字、各フィールド1,024文字以内（UTF-16）です。元記事・CVE・CVSSへの直接リンクを維持し、上限に合わせて見出しや概要を必要な分だけ短縮します。Agentランキングの数値は必要に応じて列見出しを一度だけ表示する形式にします。例外的に長い日はリンクを残すため続きのカードに分けます。タイトルからWeb版に移動できます。メンションは抑制します。WebhookのURLはコードやログ、配信履歴に出力しません。Security NewsはRSSと同じ「CVE ID（CVSS スコア）：概要（CISA KEV 登録済み、GitHub Advisory）」の1行を投稿します。レート制限（HTTP 429）はDiscordが示す待ち時間の範囲で再送します。Discordが投稿を拒否した項目は送信待ちのまま残り、次の実行で再送します。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
 
 ## Microsoft Teams
 
@@ -102,7 +102,7 @@ Gemini APIへの接続もドライランで確認できます。当日の日次�
 - **Pagesが更新されない** — Pagesの公開元、**pages** ジョブ、既定ブランチへの生成ファイルの保存を確認します。手動実行で確定済みのRSSの公開を再試行できます。
 - **ページが更新されない・真っ白** — `feed.xml` と `index.html` の両方がPagesで公開されているか確認します。ページ自身は外部スクリプトを読み込みません。ブラウザの開発者ツールにContent Security Policyのエラーが出る場合、ページの外から読み込まれるものがブロックされています。
 - **Teamsへの投稿が遅い** — RSSコネクタのポーリング間隔、Feed URL、PublishDate、フロー履歴を確認します。
-- **Discordに届かない** — `finish` ジョブのログを確認します。`discord_sent` は投稿できた分割メッセージ、`discord_skipped`（`no_webhook`）はシークレットが見つからなかったこと、`discord_rejected` はDiscordが投稿を拒否したこと（WebhookのURLや投稿先の確認）、`discord_requires_confirmation` は成否が分からなかったことです。シークレットを直したあとは手動実行で送信待ちの項目を再送できます。成否不明の場合は上記の手動確認手順を使います。
+- **Discordに届かない** — `finish` ジョブのログを確認します。`discord_sent` は投稿できたEmbedメッセージ、`discord_skipped`（`no_webhook`）はシークレットが見つからなかったこと、`discord_rejected` はDiscordが投稿を拒否したこと（WebhookのURLや投稿先の確認）、`discord_requires_confirmation` は成否が分からなかったことです。シークレットを直したあとは手動実行で送信待ちの項目を再送できます。成否不明の場合は上記の手動確認手順を使います。
 
 ## ライセンス
 

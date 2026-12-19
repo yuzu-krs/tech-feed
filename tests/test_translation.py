@@ -19,6 +19,7 @@ import yaml
 from src import state, translation
 from src.config import Config, Source, load_config
 from src.formatters.common import facts
+from src.formatters.embed import embed_text
 from src.http import HttpClient, HttpError, Response, _Redirect
 from src.main import COLLECTORS, ROOT, _prepare, _translator, prepare_issue
 from src.models import UTC, Collection, Digest, Entry
@@ -679,7 +680,7 @@ def test_an_issue_translates_once_what_it_publishes_and_saves_the_translation(mo
     assert issue.entries[0].summary_ja == UPLOAD_JA
     assert run["digests"]["2026-12-07"]["entries"][0]["summary_ja"] == UPLOAD_JA
     # Discord escapes Markdown punctuation, so look for a sentence without any.
-    assert any("認証なしの攻撃者がPHPコードをアップロードできる。" in part["content"]
+    assert any("認証なしの攻撃者がPHPコードをアップロードできる。" in embed_text(part["content"])
                for part in run["discord"]["2026-12-07"])
     # The same day again: the saved issue is final, so nothing is translated a second time.
     assert prepare_issue(config, run, object(), NOW + timedelta(hours=1), translator=translator) == issue
@@ -710,7 +711,7 @@ def test_an_issue_translates_the_titles_it_publishes_and_saves_them_with_itself(
     assert [value["title_ja"] for value in run["digests"]["2026-12-07"]["entries"]] == [EXPIRED_JA, BILLING_JA]
     note = "タイトルの日本語訳はGemini APIによる機械翻訳です。"
     # Discord escapes Markdown punctuation, so look for a title without any.
-    assert any(BILLING_JA in part["content"] and note not in part["content"] for part in run["discord"]["2026-12-07"])
+    assert any(BILLING_JA in embed_text(part["content"]) and note not in embed_text(part["content"]) for part in run["discord"]["2026-12-07"])
     # The same day again: the saved issue is final, so nothing is translated a second time.
     assert prepare_issue(config, run, object(), NOW + timedelta(hours=1), translator=translator) == issue
     assert len(gemini.calls) == 1

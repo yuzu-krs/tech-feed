@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from src import state
+from src.formatters.embed import embed_text
 from src.main import ROOT, _finish, _prepare, _published_days, _published_hash, _render_latest
 from src.models import UTC, Digest, Entry
 from src.publishers import page, rss
@@ -91,7 +92,7 @@ def test_an_issue_replaces_the_publication_with_that_issue_alone(monkeypatch, tm
     run = state.load(root / "data" / "state.json")
     assert sorted(run["digests"]) == sorted([yesterday.day.isoformat(), TODAY.isoformat()])
     assert [part["status"] for part in run["discord"][TODAY.isoformat()]] == ["pending"]
-    assert "AI活用の検証 2" in run["discord"][TODAY.isoformat()][0]["content"]
+    assert "AI活用の検証 2" in embed_text(run["discord"][TODAY.isoformat()][0]["content"])
 
 
 def test_a_day_without_an_issue_leaves_the_last_publication_as_it_is(monkeypatch, tmp_path: Path):

@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 import pytest
 
 from src.formatters.common import daily_title, sections
+from src.formatters.embed import embed_fits, embed_text, render_embeds
 from src.formatters.markdown import message_length, render_chunks
 from src.models import UTC, Benchmark, Digest, Entry, Leaderboard, RankedModel
 from src.publishers import discord, rss
@@ -77,6 +78,73 @@ def test_discord_retries_429_and_confirms_message(monkeypatch):
     assert requests[-1].full_url.endswith("?wait=true")
     assert json.loads(requests[-1].data)["allowed_mentions"] == {"parse": []}
     assert json.loads(requests[-1].data)["flags"] == 4
+
+
+def test_daily_embeds_separate_security_and_preserve_every_article_link(monkeypatch):
+    entries = tuple(
+        Entry("news", source, f"{source} 記事 {n} " + "技術解説" * 8,
+              f"https://example.com/{source}/{n}/" + "article-title-" * 4, f"n:{source}:{n}", NOW)
+        for source, count in (("zenn", 15), ("qiita", 8), ("gigazine", 3))
+        for n in range(count)
+    )
+    security = tuple(_vulnerability(n, 150) for n in range(10))
+    benchmark = Benchmark((
+        Leaderboard("agent", tuple(
+            RankedModel(n, f"Agent Model {n}", agent_score=0.25, cost_per_task=1.5, session_count=1234)
+            for n in range(1, 16)
+        ), NOW.date()),
+        Leaderboard("text_to_image", tuple(RankedModel(n, f"Image Model {n}") for n in range(1, 6)), NOW.date()),
+    ))
+    names = {"zenn": "Zenn", "qiita": "Qiita", "gigazine": "GIGAZINE", "cve_list_v5": "CVE"}
+    digest = Digest(NOW.date(), NOW, (*entries, *security), names, benchmark)
+    normal, cves = render_embeds(digest, "https://example.com/feed.xml")
+    assert embed_fits(normal) and embed_fits(cves)
+    news_text, security_text = embed_text(normal), embed_text(cves)
+    assert "CVE-" not in news_text and "AI News" not in security_text
+    assert all(entry.url in news_text for entry in entries)
+    assert all(entry.url in security_text for entry in security)
+    assert security_text.count("/cvss/calculator/") == 10
+    if "モデル名｜評価スコア｜1タスク費用（USD）｜評価セッション数" in news_text:
+        assert all(f"Agent Model {n}｜+0.250｜$1.50｜1,234" in news_text for n in range(1, 16))
+    else:
+        assert all(
+            f"Agent Model {n}｜評価スコア +0.250｜1タスク費用 $1.50｜評価セッション数 1,234" in news_text
+            for n in range(1, 16)
+        )
+    assert "Image Model 5" in news_text
+
+    requests = []
+
+    class Opener:
+        def open(self, request, timeout):
+            requests.append(json.loads(request.data))
+            return BytesIO(b'{"id":"123456789"}')
+
+    monkeypatch.setattr(discord, "_OPENER", Opener())
+    for card in (normal, cves):
+        assert discord.send("https://discord.com/api/webhooks/123456/test_token", card) == "123456789"
+    assert requests == [
+        {"embeds": [card], "allowed_mentions": {"parse": []}} for card in (normal, cves)
+    ]
+
+
+def test_exceptionally_long_news_adds_continuation_cards_without_losing_links():
+    entries = tuple(
+        Entry("news", "zenn", f"記事 {n} " + "長い見出し" * 20,
+              f"https://example.com/{n}/" + "x" * 550, f"n:{n}", NOW)
+        for n in range(15)
+    )
+    cards = render_embeds(Digest(NOW.date(), NOW, entries, {"zenn": "Zenn"}), "https://example.com/feed.xml")
+    assert len(cards) > 1 and all(embed_fits(card) for card in cards)
+    text = "\n".join(map(embed_text, cards))
+    assert all(text.count(entry.url) == 1 for entry in entries)
+
+
+def test_discord_rejects_oversized_embed_before_sending():
+    with pytest.raises(discord.DiscordRejected, match="embed length"):
+        discord.send("https://discord.com/api/webhooks/123456/test_token", {
+            "title": "title", "description": "x" * 4097,
+        })
 
 
 def test_discord_unconfirmed_response_is_not_retried(monkeypatch):

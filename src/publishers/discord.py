@@ -7,6 +7,7 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from src.formatters.embed import embed_fits
 from src.formatters.markdown import MAX_MESSAGE_LENGTH, message_length
 
 _WEBHOOK_PATH = re.compile(r"/api(?:/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9._~-]+/?")
@@ -86,15 +87,22 @@ def _confirmed_id(data: bytes) -> str:
     raise DiscordUncertain("Discord did not confirm a message ID")
 
 
-def send(webhook_url: str, content: str) -> str:
-    if not content or message_length(content) > MAX_MESSAGE_LENGTH:
-        raise DiscordRejected("Invalid Discord message length")
+def send(webhook_url: str, content: str | dict) -> str:
+    payload = {"allowed_mentions": {"parse": []}}
+    if isinstance(content, dict):
+        if not embed_fits(content):
+            raise DiscordRejected("Invalid Discord embed length")
+        # Discord applies the 6,000-character budget across the complete
+        # message, so each card must be sent in its own webhook request.
+        payload["embeds"] = [content]
+    else:
+        # Older prepared messages keep their original retry format.
+        if not content or message_length(content) > MAX_MESSAGE_LENGTH:
+            raise DiscordRejected("Invalid Discord message length")
+        payload.update(content=content, flags=1 << 2)
 
     url = _wait_url(webhook_url.strip())
-    data = json.dumps(
-        {"content": content, "allowed_mentions": {"parse": []}, "flags": 1 << 2},
-        ensure_ascii=False,
-    ).encode("utf-8")
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = Request(
         url,
         data=data,
