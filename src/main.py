@@ -20,7 +20,7 @@ from src import translation
 from src.collectors import ai_models, benchmark, news, releases, security
 from src.collectors.rss import canonical_url
 from src.config import Config, load_config
-from src.formatters.markdown import render_chunks
+from src.formatters.markdown import render_embeds
 from src.http import HttpClient, HttpError
 from src.models import UTC, Benchmark, Digest, Entry
 from src.publishers import discord, page, rss
@@ -233,7 +233,7 @@ def prepare_issue(
     run_state["digests"][day_key] = storage.digest_record(issue)
     run_state["rss"]["last_issue_pubdate"] = published.isoformat()
     run_state["discord"][day_key] = [
-        {"status": "pending", "content": content} for content in render_chunks(issue)
+        {"status": "pending", "content": embed["description"], "embed": embed} for embed in render_embeds(issue)
     ]
     _log("issue_prepared", day=day_key, articles=len(entries),
          ranking=sum(len(board.rows) for board in ranking.leaderboards) if ranking else 0,
@@ -358,7 +358,7 @@ def _prepare(args: argparse.Namespace) -> int:
                 titles = sorted(fresh.get("releases", []), key=lambda entry: entry.published_at, reverse=True)
                 translator.localize((*ranked, *titles[: config.settings["max_items"]["releases"]]))
             preview = "\n\n".join(
-                part for part in (_translations(events), "\n\n".join(render_chunks(issue))) if part
+                part for part in (_translations(events), "\n\n".join(f'{card["title"]}\n{card["description"]}' for card in render_embeds(issue))) if part
             )
             print(preview)
         _log("dry_run", published=publication is not None, items=int(issue is not None),
@@ -440,7 +440,7 @@ def deliver_discord(run_state: dict, webhook: str, persist: Callable[[], None]) 
             part["status"] = "inflight"
             persist()
             try:
-                part["message_id"] = discord.send(webhook, part["content"])
+                part["message_id"] = discord.send(webhook, part.get("embed", part["content"]))
             except discord.DiscordRejected as exc:
                 part["status"] = "pending"
                 persist()

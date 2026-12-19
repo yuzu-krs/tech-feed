@@ -61,7 +61,7 @@ Release NewsはGitHub Changelogだけで、公開リポジトリのGitHub Releas
 2. **Settings → Secrets and variables → Actions** に **DISCORD_WEBHOOK_URL** を登録します。
 3. 登録後に確定する日次号からDiscordにも配信します。登録前に確定した日次号は遡って投稿しません。URLの前後に空白や改行が含まれていても、それを除いて使います。
 
-投稿はRSSとGitHub Pagesの公開後に、2,000文字（UTF-16）以内に分割して順番に送り、リンクプレビューとメンションを抑制します。日次タイトルと各欄の見出しは一度だけ表示します。記事は項目単位で区切り、出典はその欄の最後の項目に添えます。ベンチマーク欄は収まる限り1通にまとめ、分ける場合も各ランキングの途中では区切りません。WebhookのURLはコードやログ、配信履歴に出力しません。Security NewsはRSSと同じ「CVE ID（CVSS スコア）：概要（CISA KEV 登録済み、GitHub Advisory）」の1行を投稿します。レート制限（HTTP 429）はDiscordが示す待ち時間の範囲で再送します。Discordが投稿を拒否した項目は送信待ちのまま残り、次の実行で再送します。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
+投稿はRSSとGitHub Pagesの公開後に、媒体・カテゴリごとの色付きEmbedで順番に送信します。各カードの説明欄は4,096文字（UTF-16）以内とし、記事単位で分割します。ベンチマーク欄は上位3位にメダルを表示し、収まる限り1カードにまとめます。出典はその欄の最後に添えます。メンションは抑制します。WebhookのURLはコードやログ、配信履歴に出力しません。Security NewsはRSSと同じ「CVE ID（CVSS スコア）：概要（CISA KEV 登録済み、GitHub Advisory）」の1行を投稿します。レート制限（HTTP 429）はDiscordが示す待ち時間の範囲で再送します。Discordが投稿を拒否した項目は送信待ちのまま残り、次の実行で再送します。`discord_requires_confirmation` が出た場合はチャンネルを確認します。手動実行でログの `day` と `part` を **YYYY-MM-DD:N** 形式で入力し、投稿を確認できた場合は **sent**、投稿がないことを確認した場合は **retry** を指定します。
 
 ## Microsoft Teams
 

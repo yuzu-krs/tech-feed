@@ -11,7 +11,7 @@ from xml.etree import ElementTree
 import pytest
 
 from src.formatters.common import daily_title, sections
-from src.formatters.markdown import message_length, render_chunks
+from src.formatters.markdown import message_length, render_chunks, render_embeds
 from src.models import UTC, Benchmark, Digest, Entry, Leaderboard, RankedModel
 from src.publishers import discord, rss
 
@@ -77,6 +77,30 @@ def test_discord_retries_429_and_confirms_message(monkeypatch):
     assert requests[-1].full_url.endswith("?wait=true")
     assert json.loads(requests[-1].data)["allowed_mentions"] == {"parse": []}
     assert json.loads(requests[-1].data)["flags"] == 4
+
+
+def test_discord_embeds_split_by_publisher_and_keep_links(monkeypatch):
+    entries = tuple(
+        Entry("news", source, f"記事 {index} " + "😀" * 600,
+              f"https://example.com/{source}/{index}", f"item:{source}:{index}", NOW)
+        for source in ("zenn", "qiita") for index in range(5)
+    )
+    digest = Digest(NOW.date(), NOW, entries, {"zenn": "Zenn", "qiita": "Qiita"}, _ranking())
+    embeds = render_embeds(digest)
+    assert embeds[0]["author"]["name"] == daily_title(digest)
+    assert any("Qiita" in card["title"] for card in embeds)
+    assert all(0 < message_length(card["description"]) <= 4096 for card in embeds)
+    assert sum(card["description"].count("https://example.com/") for card in embeds) == 10
+    assert any("🥇" in card["description"] and "🥉" in card["description"] for card in embeds)
+
+    class Opener:
+        def open(self, request, timeout):
+            payload = json.loads(request.data)
+            assert payload == {"embeds": [embeds[0]], "allowed_mentions": {"parse": []}}
+            return BytesIO(b'{"id":"123456789"}')
+
+    monkeypatch.setattr(discord, "_OPENER", Opener())
+    assert discord.send("https://discord.com/api/webhooks/123456/test_token", embeds[0]) == "123456789"
 
 
 def test_discord_unconfirmed_response_is_not_retried(monkeypatch):

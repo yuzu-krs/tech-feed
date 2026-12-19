@@ -1,4 +1,5 @@
 import logging
+from itertools import groupby
 from urllib.parse import quote
 
 from src.formatters.common import (
@@ -136,3 +137,66 @@ def render_chunks(digest: Digest) -> list[str]:
     if message != title:
         chunks.append(message)
     return chunks
+
+
+MAX_EMBED_DESCRIPTION = 4096
+EMBED_COLORS = {
+    "news": 0x5865F2,
+    "models": 0x2BBD8E,
+    "benchmark": 0xE6B450,
+    "security": 0xE45B63,
+    "releases": 0x3498DB,
+}
+
+
+def _embed_ranking(item: Item, limit: int) -> str:
+    heading = f"**{_rich(item.line)}**"
+    medals = {"1.": "🥇", "2.": "🥈", "3.": "🥉"}
+    prefixes = [f"{medals.get(rank, '')} {rank.removesuffix('.')}\\. ".lstrip() for rank, _ in item.rows]
+    available = limit - message_length(heading) - sum(message_length(prefix) + 1 for prefix in prefixes)
+    lines = []
+    for prefix, (_, name) in zip(prefixes, item.rows):
+        name = name.replace("｜1タスク費用 ", "｜費用/タスク ").replace("評価セッション数 ", "セッション ")
+        model, separator, details = name.partition("｜")
+        if separator and message_length(model + details) < available // len(prefixes) - 6:
+            lines.append(prefix + f"**{_escape(model)}**\n　{_escape(details)}")
+        else:
+            lines.append(prefix + _escape(name, available // len(prefixes)))
+    return "\n".join([heading, *lines])
+
+
+def render_embeds(digest: Digest) -> list[dict]:
+    """One colored Discord card per publisher or category, split only between entries."""
+    cards = []
+    for section in sections(digest):
+        groups = [(section.heading, section.items)]
+        if section.category == "news":
+            groups = [
+                (f"{section.heading}｜{publisher}", tuple(items))
+                for publisher, items in groupby(section.items, key=lambda item: item.publisher)
+            ]
+        for title, items in groups:
+            notes = NOTE_SEPARATOR.join(map(_rich, section.notes))
+            blocks = []
+            for index, item in enumerate(items):
+                suffix = f"\n\n{notes}" if notes and index == len(items) - 1 else ""
+                limit = MAX_EMBED_DESCRIPTION - message_length(suffix)
+                render = _embed_ranking if item.rows else _line
+                blocks.append(render(item, limit) + suffix)
+            separator = "\n\n" if section.category == "benchmark" else "\n"
+            description = ""
+            for block in blocks:
+                combined = description + separator + block if description else block
+                if message_length(combined) > MAX_EMBED_DESCRIPTION:
+                    cards.append({"title": clean_text(title)[:128], "description": description,
+                                  "color": EMBED_COLORS[section.category]})
+                    description = block
+                    title = title.removesuffix("（続き）") + "（続き）"
+                else:
+                    description = combined
+            if description:
+                cards.append({"title": clean_text(title)[:128], "description": description,
+                              "color": EMBED_COLORS[section.category]})
+    if cards:
+        cards[0]["author"] = {"name": daily_title(digest)}
+    return cards
