@@ -12,7 +12,7 @@
 | 🔐 Security News | CISA KEV、CVE List V5、GitHub Advisory（概要、CVSSスコア（ベクトルへのリンク）、CISA KEV登録） | 10 |
 | 🚀 Release News | GitHub Copilot（公式ChangelogのCopilotカテゴリ・英語のタイトルは日本語訳つき） | 8 |
 
-通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは媒体ごとに小見出しを付け、タイトルは原文のままです。タグやRSSの分類で集めた候補はタイトルで関連性を判定し、具体的な業務活用、開発支援、テスト・品質保証、AIの新機能や研究成果を優先します。一般的な入門や個人の学習記録は優先度を下げます。各媒体で関連性の高い記事をZenn 15件、Qiita 8件、GIGAZINE 3件まで掲載します。候補が少ない媒体は取得できた件数を掲載します。ZennはAI関連の技術解説・実装記事も幅広く対象にします。ZennはClaude Code、Codex、MCP、RAG、テスト自動化など36の公式トピックRSSから収集し、重複を除きます。ローカルLLM関連の記事は掲載対象から除外します。表示順はZenn、Qiita、GIGAZINEで、媒体内は新着順です。AI Benchmark DailyはAgent総合上位15位とText-to-Image総合上位5位を毎日取得し、それぞれを「1. モデル名」の形で順位番号つきに掲載し、Agentには公式IPS評価値、タスク単価の中央値（USD）、評価セッション数も添え、データ公開日と出典を添えます。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID（CVSS スコア）：概要」の1項目で示します。概要は情報源自身の説明で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。情報源が日本語で書いた概要はそのまま掲載し、英語の概要はGemini APIで日本語に翻訳して掲載します。翻訳できなかった項目は製品名と詳細リンクへの案内を表示します。掲載分でCVSSが欠けている場合はCVE公式レコードを個別に照会し、検証できなければ「CVSS 未取得」と表示します。採用したCVSSのスコアをCVE番号の直後に表示し、スコアから対応するベクトル文字列を設定した計算ページへリンクします。同じ行の括弧内にCISA KEVへの登録やGitHub Advisoryのレコードへのリンクを添えます。CVSSの選定は、最も新しいバージョンの中で最高の基本値を採用します。情報源が提供していない項目は表示しません。Release NewsはGitHub ChangelogのCopilotカテゴリのタイトルだけを掲載し、英語のタイトルはGemini APIで日本語に翻訳して表示します。翻訳できなかった項目は英語のタイトルのままです。 [情報源の利用条件](SOURCES.md) [CVSSの採用ルール](SOURCES.md#cvssの採用ルール)
+通常の記事はタイトルと元記事へのリンクを掲載します。AI Newsは媒体ごとに小見出しを付け、タイトルは原文のままです。タグやRSSの分類で集めた候補はタイトルで関連性を判定し、具体的な業務活用、開発支援、テスト・品質保証、AIの新機能や研究成果を優先します。一般的な入門や個人の学習記録は優先度を下げます。各媒体で関連性の高い記事をZenn 15件、Qiita 8件、GIGAZINE 3件まで掲載します。候補が少ない媒体は取得できた件数を掲載します。ZennはAI関連の技術解説・実装記事も幅広く対象にします。ZennはGemini、MCP、RAG、テスト自動化など33の公式トピックRSSから収集し、重複を除きます。ローカルLLM、Claude、Codexに関連するタイトルの記事はAI Newsの掲載対象から除外します。表示順はZenn、Qiita、GIGAZINEで、媒体内は新着順です。AI Benchmark DailyはAgent総合上位15位とText-to-Image総合上位5位を毎日取得し、それぞれを「1. モデル名」の形で順位番号つきに掲載し、Agentには公式IPS評価値、タスク単価の中央値（USD）、評価セッション数も添え、データ公開日と出典を添えます。取得エラーや欠番がある日は欄を省略します。Security Newsは1件を「CVE ID（CVSS スコア）：概要」の1項目で示します。概要は情報源自身の説明で、対象製品名が書かれていない場合だけ先頭に製品名を置きます。情報源が日本語で書いた概要はそのまま掲載し、英語の概要はGemini APIで日本語に翻訳して掲載します。翻訳できなかった項目は製品名と詳細リンクへの案内を表示します。掲載分でCVSSが欠けている場合はCVE公式レコードを個別に照会し、検証できなければ「CVSS 未取得」と表示します。採用したCVSSのスコアをCVE番号の直後に表示し、スコアから対応するベクトル文字列を設定した計算ページへリンクします。同じ行の括弧内にCISA KEVへの登録やGitHub Advisoryのレコードへのリンクを添えます。CVSSの選定は、最も新しいバージョンの中で最高の基本値を採用します。情報源が提供していない項目は表示しません。Release NewsはGitHub ChangelogのCopilotカテゴリのタイトルだけを掲載し、英語のタイトルはGemini APIで日本語に翻訳して表示します。翻訳できなかった項目は英語のタイトルのままです。 [情報源の利用条件](SOURCES.md) [CVSSの採用ルール](SOURCES.md#cvssの採用ルール)
 
 RSSと公開ページには最新の日次号だけを掲載し、毎日の配信で前の内容を上書きします。RSSの購読URLは変わらず、各日次号のGUIDは配信日ごとに異なるので、購読者は同じ日次号を2度受け取りません。ブラウザで [公開ページ](https://yuzu-krs.github.io/tech-feed/) を開くと、購読用URL（コピーボタンつき）と最新の日次号が表示されます。過去号の一覧や日付の移動はありません。外部ライブラリやCDNは使わず、JavaScriptはコピーボタンだけです。ページはRSSと同じ日次号から生成する静的なHTMLです。
 
@@ -67,7 +67,7 @@ Release NewsはGitHub ChangelogのCopilotカテゴリだけで、公開リポジ
 
 1. 会社のPower Automateで自動化したクラウドフローを作り、RSSの **フィード項目が公開されたとき / When a feed item is published** を選びます。公開RSSのURLを指定し、取得判定に **PublishDate** を選びます。
 2. Teamsの **チャットまたはチャネルでメッセージを投稿する / Post a message in a chat or channel** を追加し、投稿先を設定します。
-3. 投稿にRSSの **Feed title** と **Feed summary** を渡します。Feed summaryには元記事へのリンクを含むHTMLが入ります。
+3. 投稿にRSSの **Feed title** と **Feed summary** を渡します。Feed summaryには元記事へのリンク、カテゴリや媒体の区切り線、記事ごとの段落を含むHTMLが入ります。
 4. 新しい日次号で実行履歴とTeams上のリンクを確認します。RSSには最新の日次号だけが入り、GUIDは配信日ごとに変わるので、新しい日次号が公開されるたびにフローが動きます。RSSトリガーの最短ポーリング間隔は30分です。接続情報は会社テナント内で管理します。 [RSSコネクタ](https://learn.microsoft.com/en-us/connectors/rss/) [Teamsでの投稿手順](https://learn.microsoft.com/en-us/power-automate/teams/send-a-message-in-teams)
 
 ## ローカル実行

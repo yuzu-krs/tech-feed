@@ -78,8 +78,8 @@ def test_security_items_read_as_identifier_then_score_then_overview():
     )
     # The score links to the complete vector after the CVE ID.
     assert (
-        f'<li><a href="{RECORD}">CVE-2026-0001</a>（CVSS <a href="{SCORE_URL}">9.8</a>）：Example Gatewayの脆弱性。詳細はリンク先をご確認ください。</li>'
-        '<li><a href="https://www.cve.org/CVERecord?id=CVE-2026-0002">CVE-2026-0002</a>（CVSS 未取得）：詳細はリンク先をご確認ください。</li>'
+        f'<li><p><a href="{RECORD}">CVE-2026-0001</a>（CVSS <a href="{SCORE_URL}">9.8</a>）：Example Gatewayの脆弱性。詳細はリンク先をご確認ください。</p></li>'
+        '<li><p><a href="https://www.cve.org/CVERecord?id=CVE-2026-0002">CVE-2026-0002</a>（CVSS 未取得）：詳細はリンク先をご確認ください。</p></li>'
     ) in html
     assert f'<a href="{SCORE_URL}">9.8</a>' in html
     assert html.count("<li>") == 2
@@ -314,13 +314,13 @@ def test_each_ranking_lists_five_places_and_news_names_its_publisher():
 
     # The ranking links go to the page where Arena publishes each of them, and every rank is written out.
     assert (
-        '<a href="https://arena.ai/leaderboard/chat/text">Text総合ランキング（2026/12/04）</a></p>'
+        '<a href="https://arena.ai/leaderboard/chat/text">Text総合ランキング（2026/12/04）</a></strong></p>'
         '<ul><li>1. text 1</li>' in description
     )
     assert '<a href="https://arena.ai/leaderboard/code/webdev">WebDev総合ランキング（2026/12/04）</a>' in description
     assert (
         '<a href="https://arena.ai/leaderboard/image/text-to-image">Text-to-Image総合ランキング（2026/12/04）</a>'
-        '</p><ul><li>1. text_to_image 1</li><li>2. ' in description
+        '</strong></p><ul><li>1. text_to_image 1</li><li>2. ' in description
     )
     assert description.count("<li>5. ") == 3 and description.count("<li>6. ") == 0
     assert '<li><span class="rank">1.</span> text 1</li><li><span class="rank">2.</span> ' in page_html
@@ -372,8 +372,8 @@ def test_a_translated_overview_reads_the_same_in_the_feed_the_page_and_discord()
     kev = "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-0001"
     advisory = "https://github.com/advisories/GHSA-23hp-3jrh-7fpw"
     assert (
-        f'<li><a href="{RECORD}">CVE-2026-0001</a>（CVSS <a href="{SCORE_URL}">9.8</a>）{translated}（<a href="{kev}">CISA KEV 登録済み</a>、'
-        f'<a href="{advisory}">GitHub Advisory</a>）</li>' in description
+        f'<li><p><a href="{RECORD}">CVE-2026-0001</a>（CVSS <a href="{SCORE_URL}">9.8</a>）{translated}（<a href="{kev}">CISA KEV 登録済み</a>、'
+        f'<a href="{advisory}">GitHub Advisory</a>）</p></li>' in description
     )
     assert (
         f'<a href="{RECORD}" rel="noopener noreferrer">CVE-2026-0001</a>（CVSS <a href="{SCORE_URL}" rel="noopener noreferrer">9.8</a>）{translated}</span>'
@@ -428,9 +428,9 @@ def test_a_translated_release_title_reads_the_same_in_the_feed_the_page_and_disc
     # Release News is the last section, and ends with the final link.
     assert description.endswith(
         f'<h3>🚀 Release News｜GitHub Changelog</h3><ul>'
-        f'<li><a href="{links[0]}">{DOCKER_JA}</a></li>'
-        f'<li><a href="{links[1]}">{BILLING}</a></li>'
-        f'<li><a href="{links[2]}">Billing &lt;b&gt;</a></li></ul>'
+        f'<li><p><a href="{links[0]}">{DOCKER_JA}</a></p></li>'
+        f'<li><p><a href="{links[1]}">{BILLING}</a></p></li>'
+        f'<li><p><a href="{links[2]}">Billing &lt;b&gt;</a></p></li></ul>'
     )
     assert (
         '<section class="section cat-releases" aria-labelledby="2026-12-06-releases">'
@@ -499,6 +499,8 @@ def test_ai_news_lists_zenn_then_qiita_then_gigazine_newest_first():
         "\n".join(render_chunks(digest)),
     )
     assert rendered[0].count("<h4>Zenn</h4>") == 1
+    assert rendered[0].count("<p>────────────────</p>") == 2
+    assert rendered[0].count("<li><p><a href=") == 4
     assert rendered[2].count("**Zenn**") == 1
     for index, name in enumerate(("Zenn", "Qiita", "GIGAZINE")):
         assert f'href="#media-{index}">{name}</a>' in rendered[1]
@@ -647,10 +649,12 @@ def test_the_feed_the_page_and_discord_show_the_same_lines_and_links_in_the_same
     assert "CC BY 4.0" in closing and "CVE Program Terms of Use" in closing and "機械翻訳" not in closing
 
     description = ElementTree.fromstring(rss.render(digest, FEED_URL)).findtext("./channel/item/description")
+    assert description.count("<p>━━━━━━━━━━━━━━━━━━━━</p>") == 4
+    assert description.count("<p>────────────────</p>") == 4
     html = page.render(digest, FEED_URL).decode("utf-8")
     article = html[html.index("</h2>") + len("</h2>"): html.index("</article>")]  # past the issue's own title
     for name, shown in (("the feed's description", Shown(description)), ("the page", Shown(article))):
-        items = [line for line in shown.lines if not _is_note(line)]
+        items = [line for line in shown.lines if not _is_note(line) and set(line) not in ({"━"}, {"─"})]
         notes = "".join(line.rstrip("。").replace(NOTE_SEPARATOR, "") for line in shown.lines if _is_note(line))
         assert (items, notes, shown.links) == (lines, closing, links), name
     discord = _discord(digest)

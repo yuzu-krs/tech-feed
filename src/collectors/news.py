@@ -246,11 +246,12 @@ _LOCAL_LLM = re.compile(
     r"self[- ]hosted\s+llms?|ollama|lm\s*studio|llama\.cpp|mlx[- ]lm)\b",
     re.ASCII,
 )
+_EXCLUDED_AI_PRODUCTS = re.compile(r"claude|codex|クロード|コー?デックス")
 
 
 def is_relevant(entry: Entry) -> bool:
     title = normalize("NFKC", entry.title).casefold()
-    if _LOCAL_LLM.search(title):
+    if _LOCAL_LLM.search(title) or _EXCLUDED_AI_PRODUCTS.search(title):
         return False
     if _relevance(entry.title):
         return True

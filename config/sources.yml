@@ -7,9 +7,6 @@ sources:
   - {id: zenn_6, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/ai%E3%82%A8%E3%83%BC%E3%82%B8%E3%82%A7%E3%83%B3%E3%83%88/feed"}
   - {id: zenn_7, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/mlops/feed"}
   - {id: zenn_8, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/chatgpt/feed"}
-  - {id: zenn_claudecode, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/claudecode/feed"}
-  - {id: zenn_claude, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/claude/feed"}
-  - {id: zenn_codex, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/codex/feed"}
   - {id: zenn_gemini, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/gemini/feed"}
   - {id: zenn_mcp, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/mcp/feed"}
   - {id: zenn_rag, name: Zenn, category: news, kind: zenn, url: "https://zenn.dev/topics/rag/feed"}

@@ -39,7 +39,7 @@ def test_news_scope_is_limited_to_three_publishers():
     config = load_config(ROOT / "config")
     news_sources = [value for value in config.sources if value.category == "news"]
     assert {value.name for value in news_sources} == {"Zenn", "Qiita", "GIGAZINE"}
-    assert len([value for value in news_sources if value.kind == "zenn"]) == 36
+    assert len([value for value in news_sources if value.kind == "zenn"]) == 33
     assert config.settings["max_items"]["news"] == {"Zenn": 15, "Qiita": 8, "GIGAZINE": 3}
 
 
@@ -96,12 +96,25 @@ def test_local_llm_articles_are_excluded_across_publishers():
     for source in ("zenn_1", "qiita", "gigazine"):
         local = replace(_article(1, source), title="ローカルLLMのベンチマークを実測")
         ollama = replace(_article(2, source), title="Ollamaの設定を検証")
-        remote = replace(_article(3, source), title="Claude Codeの設定を検証")
+        remote = replace(_article(3, source), title="Geminiの設定を検証")
         assert news.relevant_entries([local, ollama, remote]) == [remote]
 
 
+def test_claude_and_codex_articles_are_excluded_across_publishers():
+    for source in ("zenn_1", "qiita", "gigazine"):
+        excluded = [
+            replace(_article(n, source), title=title)
+            for n, title in enumerate((
+                "Claude Codeの設定を検証", "ClaudeCodeを活用したQA設計", "CODEX CLIで開発を自動化",
+                "クロードの機能を解説", "コーデックスによるテスト自動化",
+            ), 1)
+        ]
+        relevant = replace(_article(9, source), title="Geminiの設定を実測")
+        assert news.relevant_entries([*excluded, relevant]) == [relevant]
+
+
 def test_zenn_includes_technical_ai_articles_without_a_result_keyword():
-    entry = replace(_article(1, "zenn_1"), title="Claude Code のフックを作った")
+    entry = replace(_article(1, "zenn_1"), title="Gemini のツールを作った")
     unrelated = replace(_article(2, "zenn_1"), title="今日の晩ごはん")
     assert news.relevant_entries([entry, unrelated]) == [entry]
 

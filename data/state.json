@@ -11448,26 +11448,6 @@
         },
         {
           "aliases": [
-            "guid:zenn:https://zenn.dev/uzunaru/articles/a8344ca8450f31"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://zenn.dev/uzunaru/articles/a8344ca8450f31",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T21:49:29+00:00",
-          "source": "zenn_1",
-          "summary": "",
-          "summary_ja": "",
-          "title": "Claude Code の web 調査は、調べ方を4段階に決めて、フックで毎回思い出させると安定した",
-          "title_ja": "",
-          "url": "https://zenn.dev/uzunaru/articles/a8344ca8450f31"
-        },
-        {
-          "aliases": [
             "guid:zenn:https://zenn.dev/fuetas/articles/5e93cead752af3"
           ],
           "category": "news",
@@ -11485,46 +11465,6 @@
           "title": "半日で反響とアイデアが閃いて、AI実験日記らしい人による手動APIを活用した占い研究所が出来ました😂",
           "title_ja": "",
           "url": "https://zenn.dev/fuetas/articles/5e93cead752af3"
-        },
-        {
-          "aliases": [
-            "guid:zenn:https://zenn.dev/uzunaru/articles/57499ed7be8528"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://zenn.dev/uzunaru/articles/57499ed7be8528",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T21:32:16+00:00",
-          "source": "zenn_1",
-          "summary": "",
-          "summary_ja": "",
-          "title": "Claude Code が記録を見ずに web 検索するので、検索したかを確かめるフックを作った",
-          "title_ja": "",
-          "url": "https://zenn.dev/uzunaru/articles/57499ed7be8528"
-        },
-        {
-          "aliases": [
-            "qiita:c3baa7de0a5cb2e8132e"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://qiita.com/teletraff_dev/items/c3baa7de0a5cb2e8132e",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T20:39:16+00:00",
-          "source": "qiita",
-          "summary": "",
-          "summary_ja": "",
-          "title": "2027年版: Claude Code から Remote MCP で Telegram 運用を回す設定と dry_run 手順",
-          "title_ja": "",
-          "url": "https://qiita.com/teletraff_dev/items/c3baa7de0a5cb2e8132e"
         },
         {
           "aliases": [
@@ -11548,23 +11488,123 @@
         },
         {
           "aliases": [
-            "qiita:092e71ab0756c48317ed"
+            "guid:zenn:https://zenn.dev/getapipro/articles/6cc52ca900c02f"
           ],
           "category": "news",
           "cvss": 0,
           "cvss_source": "",
           "cvss_vector": "",
           "cvss_version": "",
-          "key": "url:https://qiita.com/zhongweiv/items/092e71ab0756c48317ed",
+          "key": "url:https://zenn.dev/getapipro/articles/6cc52ca900c02f",
           "priority": [],
           "products": [],
-          "published_at": "2026-12-18T19:12:13+00:00",
-          "source": "qiita",
+          "published_at": "2026-12-18T19:16:10+00:00",
+          "source": "zenn_1",
           "summary": "",
           "summary_ja": "",
-          "title": "Claude CodeのAPIコストが急に増える原因を実測検証する（Prompt Caching確認スクリプト付き）",
+          "title": "AI動画生成パイプラインを1モデルで完結させない設計：4エンジン分業と非同期403対策",
           "title_ja": "",
-          "url": "https://qiita.com/zhongweiv/items/092e71ab0756c48317ed"
+          "url": "https://zenn.dev/getapipro/articles/6cc52ca900c02f"
+        },
+        {
+          "aliases": [
+            "guid:zenn:https://zenn.dev/hiro_appdev/articles/23cfbf55abf038"
+          ],
+          "category": "news",
+          "cvss": 0,
+          "cvss_source": "",
+          "cvss_vector": "",
+          "cvss_version": "",
+          "key": "url:https://zenn.dev/hiro_appdev/articles/23cfbf55abf038",
+          "priority": [],
+          "products": [],
+          "published_at": "2026-12-18T18:18:13+00:00",
+          "source": "zenn_gemini",
+          "summary": "",
+          "summary_ja": "",
+          "title": "Geminiの出力をJSONスキーマで固定したら、翻訳機能が一気に安定した話",
+          "title_ja": "",
+          "url": "https://zenn.dev/hiro_appdev/articles/23cfbf55abf038"
+        },
+        {
+          "aliases": [
+            "guid:zenn:https://zenn.dev/konbu_love/articles/09ba7eb77e5f55"
+          ],
+          "category": "news",
+          "cvss": 0,
+          "cvss_source": "",
+          "cvss_vector": "",
+          "cvss_version": "",
+          "key": "url:https://zenn.dev/konbu_love/articles/09ba7eb77e5f55",
+          "priority": [],
+          "products": [],
+          "published_at": "2026-12-18T18:15:19+00:00",
+          "source": "zenn_8",
+          "summary": "",
+          "summary_ja": "",
+          "title": "【思考実験】脳内で車窓を走る忍者をAIで外部出力できるか、GPT-6.3 Astraに聞いてみた",
+          "title_ja": "",
+          "url": "https://zenn.dev/konbu_love/articles/09ba7eb77e5f55"
+        },
+        {
+          "aliases": [
+            "guid:zenn:https://zenn.dev/jahaganiev/articles/75c6f4df510df3"
+          ],
+          "category": "news",
+          "cvss": 0,
+          "cvss_source": "",
+          "cvss_vector": "",
+          "cvss_version": "",
+          "key": "url:https://zenn.dev/jahaganiev/articles/75c6f4df510df3",
+          "priority": [],
+          "products": [],
+          "published_at": "2026-12-18T17:46:24+00:00",
+          "source": "zenn_1",
+          "summary": "",
+          "summary_ja": "",
+          "title": "AI エージェント向けの shadcn UI ライブラリ「Cilo」を作りました",
+          "title_ja": "",
+          "url": "https://zenn.dev/jahaganiev/articles/75c6f4df510df3"
+        },
+        {
+          "aliases": [
+            "guid:zenn:https://zenn.dev/hiro_appdev/articles/87618169ee4e29"
+          ],
+          "category": "news",
+          "cvss": 0,
+          "cvss_source": "",
+          "cvss_vector": "",
+          "cvss_version": "",
+          "key": "url:https://zenn.dev/hiro_appdev/articles/87618169ee4e29",
+          "priority": [],
+          "products": [],
+          "published_at": "2026-12-18T17:29:38+00:00",
+          "source": "zenn_1",
+          "summary": "",
+          "summary_ja": "",
+          "title": "MuseにノリでE2Eテストを依頼したら、UXレビューまでやってくれた話",
+          "title_ja": "",
+          "url": "https://zenn.dev/hiro_appdev/articles/87618169ee4e29"
+        },
+        {
+          "aliases": [
+            "guid:zenn:https://zenn.dev/hukusuke/articles/6c1a73d80967dd"
+          ],
+          "category": "news",
+          "cvss": 0,
+          "cvss_source": "",
+          "cvss_vector": "",
+          "cvss_version": "",
+          "key": "url:https://zenn.dev/hukusuke/articles/6c1a73d80967dd",
+          "priority": [],
+          "products": [],
+          "published_at": "2026-12-18T17:23:33+00:00",
+          "source": "zenn_3",
+          "summary": "",
+          "summary_ja": "",
+          "title": "Cloud Run GPU + vLLM のコールドスタートを約277秒から約41秒に短縮した話",
+          "title_ja": "",
+          "url": "https://zenn.dev/hukusuke/articles/6c1a73d80967dd"
         },
         {
           "aliases": [
@@ -11648,26 +11688,6 @@
         },
         {
           "aliases": [
-            "guid:zenn:https://zenn.dev/tarohiro1971/articles/2ca56d30cfa7b5"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://zenn.dev/tarohiro1971/articles/2ca56d30cfa7b5",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T13:35:41+00:00",
-          "source": "zenn_claudecode",
-          "summary": "",
-          "summary_ja": "",
-          "title": "Claude Codeと作った競馬AI予想ブログ。無料VMで全自動運用し、外れも含めた回収率87.2%を公開するまで",
-          "title_ja": "",
-          "url": "https://zenn.dev/tarohiro1971/articles/2ca56d30cfa7b5"
-        },
-        {
-          "aliases": [
             "qiita:0bb7c2e4d22ab0883e07"
           ],
           "category": "news",
@@ -11685,6 +11705,26 @@
           "title": "主要LLMランキングとコスト比較：6大ベンチマーク・課金実態・用途別選定【2026-12】",
           "title_ja": "",
           "url": "https://qiita.com/whitemarshall/items/0bb7c2e4d22ab0883e07"
+        },
+        {
+          "aliases": [
+            "qiita:81a770b260a72740f13d"
+          ],
+          "category": "news",
+          "cvss": 0,
+          "cvss_source": "",
+          "cvss_vector": "",
+          "cvss_version": "",
+          "key": "url:https://qiita.com/hervekom37/items/81a770b260a72740f13d",
+          "priority": [],
+          "products": [],
+          "published_at": "2026-12-18T12:41:21+00:00",
+          "source": "qiita",
+          "summary": "",
+          "summary_ja": "",
+          "title": "Enterprise AI Agent Platformの設計：社内ナレッジ連携からガバナンスまで",
+          "title_ja": "",
+          "url": "https://qiita.com/hervekom37/items/81a770b260a72740f13d"
         },
         {
           "aliases": [
@@ -11748,6 +11788,26 @@
         },
         {
           "aliases": [
+            "qiita:fd7f848d424bf14a626d"
+          ],
+          "category": "news",
+          "cvss": 0,
+          "cvss_source": "",
+          "cvss_vector": "",
+          "cvss_version": "",
+          "key": "url:https://qiita.com/Y-Nakayama_5553/items/fd7f848d424bf14a626d",
+          "priority": [],
+          "products": [],
+          "published_at": "2026-12-18T07:46:43+00:00",
+          "source": "qiita",
+          "summary": "",
+          "summary_ja": "",
+          "title": "請求書チェックをAIエージェント化して業務効率化してみた",
+          "title_ja": "",
+          "url": "https://qiita.com/Y-Nakayama_5553/items/fd7f848d424bf14a626d"
+        },
+        {
+          "aliases": [
             "guid:zenn:https://zenn.dev/softbank/articles/8263621ebd895d"
           ],
           "category": "news",
@@ -11788,26 +11848,6 @@
         },
         {
           "aliases": [
-            "guid:zenn:https://zenn.dev/kmn/articles/eefc80940ec20d"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://zenn.dev/kmn/articles/eefc80940ec20d",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T04:01:37+00:00",
-          "source": "zenn_codex",
-          "summary": "",
-          "summary_ja": "",
-          "title": "Claude Code の Code Review 機能の概要と料金感",
-          "title_ja": "",
-          "url": "https://zenn.dev/kmn/articles/eefc80940ec20d"
-        },
-        {
-          "aliases": [
             "guid:gigazine:https://gigazine.net/news/20261218-anthropic-claude-conjectures/"
           ],
           "category": "news",
@@ -11825,26 +11865,6 @@
           "title": "AnthropicがAIで見つけた270件の科学的発見の候補を公開し検証に最大161億円を提供",
           "title_ja": "",
           "url": "https://gigazine.net/news/20261218-anthropic-claude-conjectures/"
-        },
-        {
-          "aliases": [
-            "guid:zenn:https://zenn.dev/nolto/articles/8c2aa7ec06ff93"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://zenn.dev/nolto/articles/8c2aa7ec06ff93",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T03:00:05+00:00",
-          "source": "zenn_6",
-          "summary": "",
-          "summary_ja": "",
-          "title": "Claude Code・Codex の進捗を社外に共有するとき、ロードマップを公開する前に決める 3 つのこと",
-          "title_ja": "",
-          "url": "https://zenn.dev/nolto/articles/8c2aa7ec06ff93"
         },
         {
           "aliases": [
@@ -11905,26 +11925,6 @@
           "title": "AIテスト設計のレビューを軽くするには？1行1観点の作り方｜本日のQiitaトレンド 26.12.18｜12/18のQiitaトレンド20本をポッドキャストで",
           "title_ja": "",
           "url": "https://qiita.com/ennagara128/items/78b912c0ef10dee0a446"
-        },
-        {
-          "aliases": [
-            "guid:zenn:https://zenn.dev/offhandapp/articles/2f63a692da1839"
-          ],
-          "category": "news",
-          "cvss": 0,
-          "cvss_source": "",
-          "cvss_vector": "",
-          "cvss_version": "",
-          "key": "url:https://zenn.dev/offhandapp/articles/2f63a692da1839",
-          "priority": [],
-          "products": [],
-          "published_at": "2026-12-18T00:47:49+00:00",
-          "source": "zenn_8",
-          "summary": "",
-          "summary_ja": "",
-          "title": "Claude・Claude Code・ChatGPT・Muse を 1 つの to-do リストで動かす：Offhand MCP の設定と受",
-          "title_ja": "",
-          "url": "https://zenn.dev/offhandapp/articles/2f63a692da1839"
         },
         {
           "aliases": [
@@ -12013,9 +12013,6 @@
         "zenn_8": "Zenn",
         "zenn_a2a": "Zenn",
         "zenn_agentskills": "Zenn",
-        "zenn_claude": "Zenn",
-        "zenn_claudecode": "Zenn",
-        "zenn_codex": "Zenn",
         "zenn_copilot": "Zenn",
         "zenn_gemini": "Zenn",
         "zenn_githubcopilot": "Zenn",
