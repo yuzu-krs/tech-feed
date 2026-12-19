@@ -103,14 +103,15 @@ def test_daily_embeds_separate_security_and_preserve_every_article_link(monkeypa
     assert "CVE-" not in news_text and "AI News" not in security_text
     assert all(entry.url in news_text for entry in entries)
     assert all(entry.url in security_text for entry in security)
-    assert security_text.count("/cvss/calculator/") == 10
-    if "モデル名｜評価スコア｜1タスク費用（USD）｜評価セッション数" in news_text:
-        assert all(f"Agent Model {n}｜+0.250｜$1.50｜1,234" in news_text for n in range(1, 16))
+    assert "/cvss/calculator/" not in security_text and security_text.count("（CVSS 9.8）") == 10
+    if "モデル名｜評価スコア｜1タスク費用（USD）" in news_text:
+        assert all(f"Agent Model {n}｜+0.250｜$1.50" in news_text for n in range(1, 16))
     else:
         assert all(
-            f"Agent Model {n}｜評価スコア +0.250｜1タスク費用 $1.50｜評価セッション数 1,234" in news_text
+            f"Agent Model {n}｜評価スコア +0.250｜1タスク費用 $1.50" in news_text
             for n in range(1, 16)
         )
+    assert "評価セッション数" not in news_text and "1,234" not in news_text
     assert "Image Model 5" in news_text
     # Each leaderboard is a complete block, even when the preceding fields
     # leave only enough capacity for a few of its rows.
@@ -203,7 +204,7 @@ def test_discord_names_the_day_once_and_fills_each_message_before_the_next_one_s
             assert f"{rank}\\. Model {name} {rank}" in benchmark
     assert "CC BY 4.0" in benchmark
     assert joined.count("https://qiita.com/") == 10 and joined.count("CVERecord?id=") == 20
-    assert joined.count("（CVSS [9.8](https://www.first.org/cvss/calculator/3.1#") == 20
+    assert joined.count("（CVSS 9.8）") == 20 and "/cvss/calculator/" not in joined
     assert "Example CNA" not in joined
 
 

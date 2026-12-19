@@ -25,7 +25,7 @@ from src.publishers import page, rss
 NOW = datetime(2026, 12, 6, 0, 0, tzinfo=UTC)
 FEED_URL = "https://example.com/feed.xml"
 PAGE_URL = "https://example.com/"
-SCORE_URL = "https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+CVSS_DATA_URL = "https://raw.githubusercontent.com/yuzu-krs/tech-feed/main/data/state.json"
 RECORD = "https://www.cve.org/CVERecord?id=CVE-2026-0001"
 TAGS = {"a", "article", "body", "button", "code", "div", "footer", "h1", "h2", "h3", "h4", "nav", "head", "header", "html",
         "input", "li", "link", "main", "meta", "ol", "p", "script", "section", "span", "style", "title", "ul"}
@@ -76,12 +76,13 @@ def test_security_items_read_as_identifier_then_score_then_overview():
     html = ElementTree.fromstring(rss.render(_digest((_vulnerability(), bare)), FEED_URL)).findtext(
         "./channel/item/description"
     )
-    # The score links to the complete vector after the CVE ID.
+    # The score appears as plain text after the linked CVE ID.
     assert (
-        f'<li><p><a href="{RECORD}">CVE-2026-0001</a>（CVSS <a href="{SCORE_URL}">9.8</a>）：Example Gatewayの脆弱性。詳細はリンク先をご確認ください。</p></li>'
+        f'<li><p><a href="{RECORD}">CVE-2026-0001</a>（CVSS 9.8）：Example Gatewayの脆弱性。詳細はリンク先をご確認ください。</p></li>'
         '<li><p><a href="https://www.cve.org/CVERecord?id=CVE-2026-0002">CVE-2026-0002</a>（CVSS 未取得）：詳細はリンク先をご確認ください。</p></li>'
     ) in html
-    assert f'<a href="{SCORE_URL}">9.8</a>' in html
+    assert '（CVSS 9.8）' in html and '/cvss/calculator/' not in html
+    assert CVSS_DATA_URL in html
     assert html.count("<li>") == 2
     assert '<a href="https://www.cve.org/">CVE List V5</a>' in html
     assert '（<a href="https://www.cve.org/Legal/TermsOfUse">CVE Program Terms of Use</a>）' in html
@@ -110,7 +111,7 @@ def test_the_feed_holds_one_issue_and_keeps_its_url():
     assert parsed.feed.link == PAGE_URL
     assert [entry.id for entry in parsed.entries] == ["urn:tech-feed:daily:2026-12-06"]
     assert parsed.entries[0].link == f"{PAGE_URL}#2026-12-06"
-    assert "CVE-2026-0001" in parsed.entries[0].summary and SCORE_URL in parsed.entries[0].summary
+    assert "CVE-2026-0001" in parsed.entries[0].summary and CVSS_DATA_URL in parsed.entries[0].summary
 
 
 def test_each_delivery_day_has_its_own_identifier_that_outlives_a_replacement():
@@ -175,7 +176,7 @@ def test_an_issue_with_nothing_to_list_says_so():
     assert '<div class="issue-body"><p class="empty">この日の掲載項目はありません。</p></div>' in html
 
 
-def test_page_shows_linked_cvss_score_and_records_behind_a_vulnerability():
+def test_page_shows_plain_cvss_scores_and_records_behind_a_vulnerability():
     advisory = _vulnerability(source="github_advisory", aliases=("security:GHSA-23hp-3jrh-7fpw",),
                               cvss_source="GitHub Advisory Database")
     v4_vector = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H"
@@ -195,7 +196,7 @@ def test_page_shows_linked_cvss_score_and_records_behind_a_vulnerability():
     assert (
         '<li class="vuln"><p class="vuln-head"><span class="vuln-name">'
         + record.format("https://www.cve.org/CVERecord?id=CVE-2026-0001", "CVE-2026-0001")
-        + "（CVSS " + record.format(SCORE_URL, "9.8") + "）" + overview
+        + "（CVSS 9.8）" + overview
         + '（'
         + '<a href="https://github.com/advisories/GHSA-23hp-3jrh-7fpw" rel="noopener noreferrer">GitHub Advisory</a>'
         "）</p></li>" in html
@@ -203,10 +204,11 @@ def test_page_shows_linked_cvss_score_and_records_behind_a_vulnerability():
     assert (
         '<li class="vuln"><p class="vuln-head"><span class="vuln-name">'
         + record.format("https://www.cve.org/CVERecord?id=CVE-2026-0002", "CVE-2026-0002")
-        + "（CVSS " + record.format(f"https://www.first.org/cvss/calculator/4.0#{v4_vector}", "10.0") + "）" + overview
+        + "（CVSS 10.0）" + overview
         + f'（<a class="badge kev" href="{kev}" rel="noopener noreferrer">CISA KEV 登録済み</a>）</p></li>' in html
     )
-    assert "vector=AV%3AN%2FAC%3AL%2FAu%3AN%2FC%3AP%2FI%3AP%2FA%3AP\" rel=\"noopener noreferrer\">7.5</a>" in html
+    assert "（CVSS 7.5）" in html
+    assert "/cvss/calculator/" not in html and "vector=" not in html
     assert all(value not in html for value in ("Critical", "CISA-ADP", "vuln-meta", "sev-"))
     assert "Example Gateway" in html and html.count("Example Gateway") == 3  # once per vulnerability
     # CVSS still orders the section, so the notice its owner asks for stays.
@@ -245,7 +247,8 @@ def test_deliveries_hide_a_score_that_disagrees_with_the_published_vector():
     ))
     for output in (rss.render(digest, FEED_URL).decode(), page.render(digest, FEED_URL).decode(),
                    "\n".join(render_chunks(digest))):
-        assert f"https://www.first.org/cvss/calculator/3.1#{vector}" in output
+        assert "（CVSS 9.8）" in output and "/cvss/calculator/" not in output
+        assert CVSS_DATA_URL in output
         assert "9.6" not in output
         assert "CVE-2026-0002" in output
 
@@ -372,19 +375,19 @@ def test_a_translated_overview_reads_the_same_in_the_feed_the_page_and_discord()
     kev = "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-0001"
     advisory = "https://github.com/advisories/GHSA-23hp-3jrh-7fpw"
     assert (
-        f'<li><p><a href="{RECORD}">CVE-2026-0001</a>（CVSS <a href="{SCORE_URL}">9.8</a>）{translated}（<a href="{kev}">CISA KEV 登録済み</a>、'
+        f'<li><p><a href="{RECORD}">CVE-2026-0001</a>（CVSS 9.8）{translated}（<a href="{kev}">CISA KEV 登録済み</a>、'
         f'<a href="{advisory}">GitHub Advisory</a>）</p></li>' in description
     )
     assert (
-        f'<a href="{RECORD}" rel="noopener noreferrer">CVE-2026-0001</a>（CVSS <a href="{SCORE_URL}" rel="noopener noreferrer">9.8</a>）{translated}</span>'
+        f'<a href="{RECORD}" rel="noopener noreferrer">CVE-2026-0001</a>（CVSS 9.8）{translated}</span>'
         '（'
         f'<a class="badge kev" href="{kev}" rel="noopener noreferrer">CISA KEV 登録済み</a>、'
         f'<a href="{advisory}" rel="noopener noreferrer">GitHub Advisory</a>）</p>' in page_html
     )
     assert (
-        f"・[CVE-2026-0001]({RECORD})（CVSS [9.8]({SCORE_URL})）{translated}（[CISA KEV 登録済み]({kev})、"
+        f"・[CVE-2026-0001]({RECORD})（CVSS 9.8）{translated}（[CISA KEV 登録済み]({kev})、"
         f"[GitHub Advisory]({advisory})）\n"
-        f"・[CVE-2026-0002](https://www.cve.org/CVERecord?id=CVE-2026-0002)（CVSS [9.8]({SCORE_URL})）："
+        f"・[CVE-2026-0002](https://www.cve.org/CVERecord?id=CVE-2026-0002)（CVSS 9.8）："
         "Example Gatewayの脆弱性。詳細はリンク先をご確認ください。" in markdown
     )
     for output in (description, page_html, markdown):
@@ -602,7 +605,7 @@ def _discord(digest: Digest) -> tuple[list[str], str, list[tuple[str, str]]]:
         for line in filter(None, chunk.split("\n")):
             shown = plain(line)
             bare = shown.removeprefix("・").strip("*")
-            if shown == title:
+            if shown in {title, "\u200b"}:
                 continue
             links += [(plain(text), url) for text, url in link.findall(line)]
             if _is_note(shown):

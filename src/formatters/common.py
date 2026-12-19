@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from src.collectors.security import advisory, carries_advisory, concise, credits, cvss_matches
 from src.models import Benchmark, Digest, Entry, Leaderboard
@@ -26,6 +26,7 @@ ADVISORY_DATASET = "https://github.com/github/advisory-database"
 FEED_TITLE = "tech-feed"
 FEED_DESCRIPTION = "朝のテックニュース"
 CC_BY = "https://creativecommons.org/licenses/by/4.0/"
+CVSS_DATA_URL = "https://raw.githubusercontent.com/yuzu-krs/tech-feed/main/data/state.json"
 _UNSAFE_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
 _UNSAFE_URL = re.compile(r"[\x00-\x20\x7f\\\ud800-\udfff\ufffe\uffff]")
 
@@ -131,7 +132,7 @@ Rich = tuple[Piece, ...]
 
 @dataclass(frozen=True)
 class Vulnerability:
-    """A vulnerability with a linked score, identifier, overview, and record links."""
+    """A vulnerability with a score, identifier, overview, and record links."""
 
     identifier: str
     url: str
@@ -146,7 +147,7 @@ def facts(entry: Entry) -> Vulnerability:
     The overview is the source's own concise statement, in Japanese when the
     source wrote it in Japanese or Gemini translated it. It names a product
     only when the source did. The marks are the records behind the
-    vulnerability, and the score links to its full published vector when both are available.
+    vulnerability, and the score is displayed when its full vector verifies it.
     """
     state = advisory(entry)
     identifier = clean_text(state.identifier or entry.title)
@@ -166,13 +167,7 @@ def facts(entry: Entry) -> Vulnerability:
     )
     score = None
     if cvss_matches(state.cvss, state.cvss_vector):
-        vector = state.cvss_vector
-        if vector.startswith("CVSS:"):
-            version = vector.split("/", 1)[0].removeprefix("CVSS:")
-            calculator = f"https://www.first.org/cvss/calculator/{version}#{vector}"
-        else:
-            calculator = f"https://nvd.nist.gov/vuln-metrics/cvss/v2-calculator?vector={quote(vector, safe='')}"
-        score = Piece(f"{state.cvss / 10:.1f}", calculator)
+        score = Piece(f"{state.cvss / 10:.1f}")
     url = state.record if state.identifier and safe_url(state.record) else entry.url
     return Vulnerability(identifier, url, overview, tuple(marks), score)
 
@@ -235,8 +230,6 @@ def _ranking(board: Leaderboard) -> Item:
                 parts.append(f"評価スコア {model.agent_score:+.3f}")
             if model.cost_per_task is not None:
                 parts.append(f"1タスク費用 ${model.cost_per_task:.2f}")
-            if model.session_count is not None:
-                parts.append(f"評価セッション数 {model.session_count:,}")
         elif board.category == "coding":
             if model.rating is not None:
                 parts.append(f"{model.rating:.0f}点")
@@ -259,6 +252,10 @@ def _credit(entries: tuple[Entry, ...]) -> Rich:
             pieces += [Piece("（"), Piece(notice, notice_url), Piece("）")]
         elif notice:
             pieces.append(Piece(f"（{notice}）"))
+    if any(cvss_matches(entry.cvss, entry.cvss_vector) for entry in entries):
+        # The public issue data includes the exact published score and vector.
+        # Keep the source accessible without linking each visible score.
+        pieces += [Piece("・"), Piece("CVSS評価データ", CVSS_DATA_URL)]
     return tuple(pieces) if len(pieces) > 1 else ()
 
 
@@ -270,7 +267,7 @@ def _notes(category: str, entries: tuple[Entry, ...], benchmark: Benchmark | Non
         if any(board.category == "agent" for board in benchmark.leaderboards):
             return (credit, (Piece(
                 "評価スコア（IPS）は平均的なモデルと比較した評価値で、高いほど良い評価です。"
-                "1タスク費用は中央値（米ドル）、評価セッション数は評価対象となった利用セッションの数です。"
+                "1タスク費用は中央値（米ドル）です。"
             ),))
         return (credit,)
     if category == "security" and (credit := _credit(entries)):

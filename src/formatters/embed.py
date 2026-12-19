@@ -57,7 +57,7 @@ def _article(item: Item, title_cap: int, overview_cap: int) -> str:
         limit = min(MAX_DESCRIPTION_LENGTH - 300, title_cap + message_length(f"・[]({url})"))
         return _line(item, limit)
 
-    # For CVEs reserve the ID, score, both URLs and source marks before
+    # For CVEs reserve the ID, score, record URL and source marks before
     # shortening the overview. Never change the published numerical score.
     details = item.line[-1]
     if not details.url and details.text.startswith("："):
@@ -72,7 +72,7 @@ def _rank_lines(item: Item, compact: bool, model_cap: int = 300) -> list[str]:
     result = [f"**{_rich(item.line)}**"]
     compact_agent = compact and item.line[0].text.startswith("Agent")
     if compact_agent:
-        result.append("モデル名｜評価スコア｜1タスク費用（USD）｜評価セッション数")
+        result.append("モデル名｜評価スコア｜1タスク費用（USD）")
     for rank, name in item.rows:
         model, separator, metrics = name.partition("｜")
         if compact_agent:
@@ -80,7 +80,7 @@ def _rank_lines(item: Item, compact: bool, model_cap: int = 300) -> list[str]:
             # table. A missing metric keeps its column instead of shifting values.
             values = dict(metric.split(" ", 1) for metric in metrics.split("｜") if " " in metric)
             metrics = "｜".join(values.get(label, "—") for label in (
-                "評価スコア", "1タスク費用", "評価セッション数",
+                "評価スコア", "1タスク費用",
             ))
             separator = "｜"
         row = rank.removesuffix(".") + "\\. " + _escape(model, model_cap)
@@ -212,7 +212,7 @@ def render_embeds(digest: Digest, feed_url: str, *, title_prefix: str = "") -> l
         if not selected:
             continue
         title = title_prefix + title
-        # Prefer the full headline and exact score link. Only shorten article
+        # Prefer the full headline and exact score. Only shorten article
         # titles or overviews when a card would otherwise exceed the API limit.
         for title_cap, overview_cap, compact in (
             (1000, 400, False), (1000, 400, True), (120, 250, True),

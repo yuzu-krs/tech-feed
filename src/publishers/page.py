@@ -168,7 +168,6 @@ li + li { border-top: 1px solid var(--line); }
 .vulns li, .empty { padding: 1.1rem 1.25rem; }
 .vuln-head { margin: 0; line-height: 1.85; }
 .vuln-name a { font-weight: 700; }
-.vuln-name a[href*="/cvss/"] { display: inline-block; padding: 0 0.5rem; margin: 0 0.15rem; background: var(--security-soft); color: var(--security); border-radius: 0.35rem; text-decoration: none; font-variant-numeric: tabular-nums; }
 .badge.kev { font-weight: 700; color: var(--security); }
 .credit { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
 .footer { padding: 1rem 0 2rem; border-top: 1px solid var(--line); }
