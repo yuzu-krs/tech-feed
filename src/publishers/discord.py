@@ -7,7 +7,7 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from src.formatters.markdown import MAX_MESSAGE_LENGTH, message_length
+from src.formatters.markdown import MAX_MESSAGE_LENGTH, embed_fits, message_length
 
 _WEBHOOK_PATH = re.compile(r"/api(?:/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9._~-]+/?")
 _HOSTS = frozenset({"discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com"})
@@ -86,15 +86,20 @@ def _confirmed_id(data: bytes) -> str:
     raise DiscordUncertain("Discord did not confirm a message ID")
 
 
-def send(webhook_url: str, content: str) -> str:
-    if not content or message_length(content) > MAX_MESSAGE_LENGTH:
-        raise DiscordRejected("Invalid Discord message length")
+def send(webhook_url: str, content: str | dict) -> str:
+    payload = {"allowed_mentions": {"parse": []}}
+    if isinstance(content, dict):
+        if not embed_fits(content):
+            raise DiscordRejected("Invalid Discord embed length")
+        payload["embeds"] = [content]
+    else:
+        # Previously prepared messages retain their original retry payloads.
+        if not content or message_length(content) > MAX_MESSAGE_LENGTH:
+            raise DiscordRejected("Invalid Discord message length")
+        payload.update(content=content, flags=1 << 2)
 
     url = _wait_url(webhook_url.strip())
-    data = json.dumps(
-        {"content": content, "allowed_mentions": {"parse": []}, "flags": 1 << 2},
-        ensure_ascii=False,
-    ).encode("utf-8")
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = Request(
         url,
         data=data,

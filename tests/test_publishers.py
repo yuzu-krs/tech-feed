@@ -11,7 +11,13 @@ from xml.etree import ElementTree
 import pytest
 
 from src.formatters.common import daily_title, sections
-from src.formatters.markdown import message_length, render_chunks
+from src.formatters.markdown import (
+    embed_fits,
+    embed_text,
+    message_length,
+    render_chunks,
+    render_embed,
+)
 from src.models import UTC, Benchmark, Digest, Entry, Leaderboard, RankedModel
 from src.publishers import discord, rss
 
@@ -77,6 +83,51 @@ def test_discord_retries_429_and_confirms_message(monkeypatch):
     assert requests[-1].full_url.endswith("?wait=true")
     assert json.loads(requests[-1].data)["allowed_mentions"] == {"parse": []}
     assert json.loads(requests[-1].data)["flags"] == 4
+
+
+def test_discord_executes_one_embed_even_for_a_long_daily_issue(monkeypatch):
+    # All three media must be in one valid card, with no row dropped or split.
+    entries = tuple(
+        Entry("news", source, f"{source}-{index:02d} 実践記事 " + "題" * 50,
+              f"https://example.com/{source}/{index}/" + "long-title-" * 10, f"n:{source}:{index}", NOW)
+        for source, count in (("zenn", 15), ("qiita", 8), ("gigazine", 3))
+        for index in range(count)
+    )
+    benchmark = Benchmark((
+        Leaderboard("agent", tuple(
+            RankedModel(n, f"Agent Model {n}", agent_score=0.25, cost_per_task=1.5, session_count=1234)
+            for n in range(1, 16)
+        ), NOW.date()),
+        Leaderboard("text_to_image", tuple(RankedModel(n, f"Image Model {n}") for n in range(1, 6)), NOW.date()),
+    ))
+    digest = Digest(NOW.date(), NOW, (*entries, *(_vulnerability(n, 150) for n in range(10))),
+                    {"zenn": "Zenn", "qiita": "Qiita", "gigazine": "GIGAZINE", "cve_list_v5": "CVE"}, benchmark)
+    embed = render_embed(digest, "https://example.com/feed.xml")
+    text = embed_text(embed)
+    assert embed_fits(embed)
+    assert "https://example.com/#2026-12-06" in text
+    assert all(entry.title[:8] in text for entry in entries)
+    assert all(f"CVE-2026-{n:06d}" in text for n in range(10))
+    assert all(f"Agent Model {n}｜評価スコア +0.250｜$1.50/タスク｜1,234セッション" in text for n in range(1, 16))
+    assert "Image Model 5" in text
+    assert all(not field["inline"] for field in embed["fields"])
+    requests = []
+
+    class Opener:
+        def open(self, request, timeout):
+            requests.append(json.loads(request.data))
+            return BytesIO(b'{"id":"123456789"}')
+
+    monkeypatch.setattr(discord, "_OPENER", Opener())
+    assert discord.send("https://discord.com/api/webhooks/123456/test_token", embed) == "123456789"
+    assert requests == [{"embeds": [embed], "allowed_mentions": {"parse": []}}]
+
+
+def test_discord_rejects_an_oversized_embed_before_sending():
+    with pytest.raises(discord.DiscordRejected, match="embed length"):
+        discord.send("https://discord.com/api/webhooks/123456/test_token", {
+            "title": "title", "fields": [{"name": "news", "value": "x" * 1025}],
+        })
 
 
 def test_discord_unconfirmed_response_is_not_retried(monkeypatch):
