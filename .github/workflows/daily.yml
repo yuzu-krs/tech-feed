@@ -102,14 +102,14 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.deploy == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     permissions:
       contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.receipt.outputs.page_url }}
     outputs:
       feed_hash: ${{ steps.receipt.outputs.feed_hash }}
     steps:
@@ -131,14 +131,49 @@ jobs:
           path: docs
           # Carry docs/.nojekyll: without it Pages runs Jekyll over the feed and the page.
           include-hidden-files: true
+      # The artifact may not be visible to deploy-pages immediately after upload.
+      # https://github.com/actions/deploy-pages/issues/451
+      - name: Wait for Pages artifact registration
+        run: sleep 15
       - id: deploy
+        name: Deploy to GitHub Pages
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      # deploy-pages sets page_url after creating a deployment, before polling its status.
+      # Retry failures before that output is available, reusing the same uploaded artifact.
+      - name: Wait before retrying Pages deployment
+        if: steps.deploy.outcome == 'failure' && steps.deploy.outputs.page_url == ''
+        run: sleep 30
+      - id: deploy_retry
+        name: Retry Pages deployment
+        if: steps.deploy.outcome == 'failure' && steps.deploy.outputs.page_url == ''
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Wait before final Pages deployment attempt
+        if: steps.deploy_retry.outcome == 'failure' && steps.deploy_retry.outputs.page_url == ''
+        run: sleep 60
+      - id: deploy_final
+        name: Final Pages deployment attempt
+        if: steps.deploy_retry.outcome == 'failure' && steps.deploy_retry.outputs.page_url == ''
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
       - id: receipt
+        name: Record successful Pages deployment
         env:
+          DEPLOY_SUCCEEDED: ${{ steps.deploy.outcome == 'success' || steps.deploy_retry.outcome == 'success' || steps.deploy_final.outcome == 'success' }}
+          DEPLOYED_URL: ${{ (steps.deploy.outcome == 'success' && steps.deploy.outputs.page_url) || (steps.deploy_retry.outcome == 'success' && steps.deploy_retry.outputs.page_url) || (steps.deploy_final.outcome == 'success' && steps.deploy_final.outputs.page_url) || '' }}
           DEPLOYED_HASH: ${{ needs.prepare.outputs.feed_hash }}
-        run: printf 'feed_hash=%s\n' "$DEPLOYED_HASH" >> "$GITHUB_OUTPUT"
+        run: |
+          if [[ "$DEPLOY_SUCCEEDED" != "true" ]]; then
+            echo '::error::Pages deployment did not succeed.'
+            exit 1
+          fi
+          printf 'feed_hash=%s\npage_url=%s\n' "$DEPLOYED_HASH" "$DEPLOYED_URL" >> "$GITHUB_OUTPUT"
 
   finish:
     needs: [prepare, pages]
