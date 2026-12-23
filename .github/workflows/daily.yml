@@ -2,7 +2,7 @@ name: tech-feed daily
 
 on:
   schedule:
-    - cron: "0 7 * * *"
+    - cron: "0 6 * * *"
       timezone: Asia/Tokyo
   workflow_dispatch:
     inputs:

@@ -1,6 +1,6 @@
 # tech-feed
 
-毎朝7:00（日本時間）にテック情報をまとめる、広告なしの日次リンク集です。GitHub Pagesで公開するRSSを、個人のDiscordや会社のMicrosoft Teamsでも利用できます。
+毎朝6:00（日本時間）にテック情報をまとめる、広告なしの日次リンク集です。GitHub Pagesで公開するRSSを、個人のDiscordや会社のMicrosoft Teamsでも利用できます。
 
 **[最新の日次号を開く](https://yuzu-krs.github.io/tech-feed/)** · **[RSSを購読する](https://yuzu-krs.github.io/tech-feed/feed.xml)**
 
