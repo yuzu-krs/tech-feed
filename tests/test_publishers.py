@@ -165,6 +165,21 @@ def test_discord_unconfirmed_response_is_not_retried(monkeypatch):
         discord.send("https://discord.com/api/webhooks/123456/test_token", "content")
 
 
+def test_discord_timeout_waits_longer_and_does_not_repeat_post(monkeypatch):
+    timeouts = []
+
+    class Opener:
+        def open(self, request, timeout):
+            timeouts.append(timeout)
+            raise TimeoutError(request.full_url)
+
+    monkeypatch.setattr(discord, "_OPENER", Opener())
+    with pytest.raises(discord.DiscordUncertain, match="timed out") as error:
+        discord.send("https://discord.com/api/webhooks/123456/test_token", "content")
+    assert timeouts == [30]
+    assert "test_token" not in str(error.value)
+
+
 def _vulnerability(number: int, overview: int = 40) -> Entry:
     return Entry(
         "security", "cve_list_v5", f"CVE-2026-{number:06d}", f"https://www.cve.org/CVERecord?id=CVE-2026-{number:06d}",

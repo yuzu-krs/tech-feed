@@ -431,7 +431,7 @@ def deliver_discord(run_state: dict, webhook: str, persist: Callable[[], None]) 
             if status in {"inflight", "uncertain"}:
                 _log("discord_requires_confirmation", day=day, part=index)
                 healthy = False
-                break
+                continue
             if not webhook:
                 part["status"] = "skipped"
                 _log("discord_skipped", day=day, part=index, reason="no_webhook")
@@ -451,7 +451,8 @@ def deliver_discord(run_state: dict, webhook: str, persist: Callable[[], None]) 
                 persist()
                 _log("discord_requires_confirmation", day=day, part=index, reason=str(exc))
                 healthy = False
-                break
+                # The next card has its own delivery record and can still be sent.
+                continue
             part["status"] = "sent"
             persist()
             _log("discord_sent", day=day, part=index)

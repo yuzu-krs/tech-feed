@@ -250,6 +250,51 @@ def test_discord_checkpoints_resume_without_duplicate(monkeypatch):
     assert [part["status"] for part in run["discord"]["2026-12-06"]] == ["sent", "uncertain"]
 
 
+def test_discord_lost_news_reply_still_delivers_security_once(monkeypatch):
+    run = state.new_state()
+    parts = run["discord"]["2026-12-28"] = [
+        {"status": "pending", "content": "news"},
+        {"status": "pending", "content": "security"},
+    ]
+    sent = []
+    saved = []
+
+    def send(_, content):
+        sent.append(content)
+        if content == "news":
+            raise discord.DiscordUncertain("lost reply")
+        return "42"
+
+    def persist():
+        saved.append([part["status"] for part in parts])
+
+    monkeypatch.setattr(discord, "send", send)
+    assert not deliver_discord(run, "configured", persist)
+    assert ["uncertain", "inflight"] in saved
+    assert saved[-1] == ["uncertain", "sent"]
+    assert parts[1]["message_id"] == "42"
+    assert not deliver_discord(run, "configured", persist)
+    main_module._resolve_discord(run, "2026-12-28:1", "sent")
+    assert deliver_discord(run, "configured", persist)
+    assert sent == ["news", "security"]
+
+
+def test_discord_resumes_after_interruption_and_retries_only_missing_part(monkeypatch):
+    run = state.new_state()
+    parts = run["discord"]["2026-12-28"] = [
+        {"status": "inflight", "content": "news"},
+        {"status": "pending", "content": "security"},
+    ]
+    sent = []
+    monkeypatch.setattr(discord, "send", lambda _, content: sent.append(content) or "42")
+    assert not deliver_discord(run, "configured", lambda: None)
+    assert sent == ["security"]
+    assert parts[0]["status"] == "inflight"
+    main_module._resolve_discord(run, "2026-12-28:1", "retry")
+    assert deliver_discord(run, "configured", lambda: None)
+    assert sent == ["security", "news"]
+
+
 def test_without_discord_secret_records_skip(capsys):
     run = state.new_state()
     run["discord"]["2026-12-06"] = [{"status": "pending", "content": "a"}]

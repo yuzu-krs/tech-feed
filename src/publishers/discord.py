@@ -13,6 +13,7 @@ from src.formatters.markdown import MAX_MESSAGE_LENGTH, message_length
 _WEBHOOK_PATH = re.compile(r"/api(?:/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9._~-]+/?")
 _HOSTS = frozenset({"discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com"})
 _RESPONSE_LIMIT = 65_536
+_WEBHOOK_TIMEOUT = 30
 _MAX_ATTEMPTS = 4
 _RETRY_BUDGET = 30.0
 
@@ -112,7 +113,7 @@ def send(webhook_url: str, content: str | dict) -> str:
     budget = _RETRY_BUDGET
     for attempt in range(_MAX_ATTEMPTS):
         try:
-            with _OPENER.open(request, timeout=10) as response:
+            with _OPENER.open(request, timeout=_WEBHOOK_TIMEOUT) as response:
                 return _confirmed_id(response.read(_RESPONSE_LIMIT))
         except HTTPError as error:
             with error:
@@ -125,6 +126,8 @@ def send(webhook_url: str, content: str | dict) -> str:
                 break
             sleep(delay)
             budget -= delay
+        except TimeoutError:
+            raise DiscordUncertain(f"Discord request timed out after {_WEBHOOK_TIMEOUT}s") from None
         except (OSError, HTTPException):
             raise DiscordUncertain("Discord connection ended before confirmation") from None
     raise DiscordRejected("Discord rate limit prevented delivery")
