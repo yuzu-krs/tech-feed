@@ -25804,10 +25804,10 @@
     }
   ],
   "rss": {
-    "deployed_sha256": "99d1bf3584aabd2680fbb0c3c5339984ebbe8d38333d493abf880c25c3b7af19",
+    "deployed_sha256": "ba7f44db34728f9f72bf789c6420308701aad386cf452c198f38e56b1f751cff",
     "last_issue_pubdate": "2026-12-30T21:07:15+00:00",
     "published_days": [
-      "2026-12-30"
+      "2026-12-31"
     ]
   },
   "seen": [
